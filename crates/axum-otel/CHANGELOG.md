@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Borrow the HTTP method when naming a request span without a matched route, avoiding a temporary string.
+
 ### Fixed
 
 - Mark service and response-body failures as OpenTelemetry errors even when failure events use WARN or INFO.
