@@ -6,21 +6,13 @@ use serial_test::serial;
 use tracing::Level;
 use tracing_subscriber::fmt::format::FmtSpan;
 
-use super::deserialize::deserialize_span_events;
-
-#[derive(Debug, serde::Deserialize)]
-struct TestFmtSpan {
-    #[serde(deserialize_with = "deserialize_span_events")]
-    span_events: FmtSpan,
-}
-
 fn parse_events(input: &str) -> Result<FmtSpan, serde_json::Error> {
-    serde_json::from_value::<TestFmtSpan>(serde_json::json!({ "span_events": input }))
+    serde_json::from_value::<Logger>(serde_json::json!({ "span_events": input }))
         .map(|config| config.span_events)
 }
 
 #[test]
-fn span_event_prefixes_are_interchangeable() {
+fn span_events_accept_both_prefixes_and_combinations() {
     for (name, expected) in [
         ("NEW", FmtSpan::NEW),
         ("ENTER", FmtSpan::ENTER),
@@ -34,6 +26,12 @@ fn span_event_prefixes_are_interchangeable() {
             assert_eq!(parse_events(&format!("{prefix}{name}")).unwrap(), expected);
         }
     }
+    assert_eq!(parse_events("").unwrap(), FmtSpan::NONE);
+    assert_eq!(parse_events(" \t\n ").unwrap(), FmtSpan::NONE);
+    assert_eq!(
+        parse_events("FMT::NEW|FMT::CLOSE").unwrap(),
+        FmtSpan::NEW | FmtSpan::CLOSE
+    );
     assert_eq!(
         parse_events(" FMT::NEW | FmtSpan::NONE | FmtSpan::CLOSE ").unwrap(),
         FmtSpan::NEW | FmtSpan::CLOSE
@@ -44,6 +42,7 @@ fn span_event_prefixes_are_interchangeable() {
 fn span_events_stop_at_full_or_the_first_error() {
     assert_eq!(parse_events("FmtSpan::FULL|BAD").unwrap(), FmtSpan::FULL);
     for input in [
+        "INVALID",
         "NEW",
         "FMT::FMT::NEW",
         "FMT:: NEW",
@@ -82,35 +81,6 @@ fn test_logger_builder() {
     assert_eq!(logger.service_name, "test-service");
     assert_eq!(logger.level, Level::DEBUG);
     assert_eq!(logger.attributes.len(), 1);
-}
-
-#[test]
-#[serial]
-fn test_deserialize_span_events_fmt_format() {
-    let result: TestFmtSpan = serde_json::from_str(r#"{"span_events": "FMT::NEW"}"#).unwrap();
-    assert_eq!(result.span_events, FmtSpan::NEW);
-
-    let result: TestFmtSpan = serde_json::from_str(r#"{"span_events": "FMT::CLOSE"}"#).unwrap();
-    assert_eq!(result.span_events, FmtSpan::CLOSE);
-
-    let result: TestFmtSpan =
-        serde_json::from_str(r#"{"span_events": "FMT::NEW|FMT::CLOSE"}"#).unwrap();
-    assert_eq!(result.span_events, FmtSpan::NEW | FmtSpan::CLOSE);
-}
-
-#[test]
-#[serial]
-fn test_deserialize_span_events_empty() {
-    assert_eq!(parse_events(" \t\n ").unwrap(), FmtSpan::NONE);
-    let result: TestFmtSpan = serde_json::from_str(r#"{"span_events": ""}"#).unwrap();
-    assert_eq!(result.span_events, FmtSpan::NONE);
-}
-
-#[test]
-#[serial]
-fn test_deserialize_span_events_invalid() {
-    let result: Result<TestFmtSpan, _> = serde_json::from_str(r#"{"span_events": "INVALID"}"#);
-    assert!(result.is_err());
 }
 
 #[test]
