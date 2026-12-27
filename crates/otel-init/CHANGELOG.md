@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Share provider shutdown order between explicit cleanup and dropping the guard.
+
 ### Fixed
 
 - Isolate endpoint selection tests from process-wide environment variables.

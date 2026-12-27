@@ -1,6 +1,7 @@
 use anyhow::Result;
 use opentelemetry_sdk::{
-    logs::SdkLoggerProvider, metrics::SdkMeterProvider, trace::SdkTracerProvider,
+    error::OTelSdkError, logs::SdkLoggerProvider, metrics::SdkMeterProvider,
+    trace::SdkTracerProvider,
 };
 use tracing::warn;
 
@@ -58,23 +59,7 @@ impl OtelGuard {
     /// This method attempts to shut down all providers, even if some fail.
     pub fn shutdown(mut self) -> Result<()> {
         let mut errors = Vec::new();
-        if let Some(tracer_provider) = self.tracer_provider.take()
-            && let Err(err) = tracer_provider.shutdown()
-        {
-            errors.push(err);
-        }
-
-        if let Some(meter_provider) = self.meter_provider.take()
-            && let Err(err) = meter_provider.shutdown()
-        {
-            errors.push(err);
-        }
-
-        if let Some(logger_provider) = self.logger_provider.take()
-            && let Err(err) = logger_provider.shutdown()
-        {
-            errors.push(err);
-        }
+        self.shutdown_providers(|_, err| errors.push(err));
 
         match errors.is_empty() {
             true => Ok(()),
@@ -83,25 +68,135 @@ impl OtelGuard {
             )),
         }
     }
+
+    fn shutdown_providers(&mut self, mut on_error: impl FnMut(&'static str, OTelSdkError)) {
+        if let Some(tracer) = self.tracer_provider.take()
+            && let Err(err) = tracer.shutdown()
+        {
+            on_error("tracer", err);
+        }
+        if let Some(meter) = self.meter_provider.take()
+            && let Err(err) = meter.shutdown()
+        {
+            on_error("meter", err);
+        }
+        if let Some(logger) = self.logger_provider.take()
+            && let Err(err) = logger.shutdown()
+        {
+            on_error("logger", err);
+        }
+    }
 }
 
-// Drop the guard and shutdown the providers
 impl Drop for OtelGuard {
     fn drop(&mut self) {
-        if let Some(tracer_provider) = self.tracer_provider.take()
-            && let Err(err) = tracer_provider.shutdown()
-        {
-            warn!("Failed to shutdown tracer provider: {err:?}");
+        self.shutdown_providers(|provider, err| {
+            warn!("Failed to shutdown {provider} provider: {err:?}");
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn closed_guard() -> OtelGuard {
+        let tracer = SdkTracerProvider::builder().build();
+        let meter = SdkMeterProvider::builder().build();
+        let logger = SdkLoggerProvider::builder().build();
+        tracer.shutdown().unwrap();
+        meter.shutdown().unwrap();
+        logger.shutdown().unwrap();
+        OtelGuard::new(Some(tracer), Some(meter), Some(logger))
+    }
+
+    #[test]
+    fn provider_errors_are_reported_once_in_order() {
+        let mut guard = closed_guard();
+        let mut names = Vec::new();
+        guard.shutdown_providers(|name, _| names.push(name));
+        assert_eq!(names, ["tracer", "meter", "logger"]);
+        guard.shutdown_providers(|_, _| panic!("provider was shut down twice"));
+    }
+
+    #[test]
+    fn shutdown_collects_errors_and_still_closes_the_logger() {
+        OtelGuard::new(None, None, None).shutdown().unwrap();
+        let logger = SdkLoggerProvider::builder().build();
+        let guard = closed_guard().with_logger_provider(logger.clone());
+        assert_eq!(
+            guard.shutdown().unwrap_err().to_string(),
+            "Failed to shutdown some providers: [AlreadyShutdown, AlreadyShutdown]"
+        );
+        assert!(matches!(
+            logger.shutdown(),
+            Err(OTelSdkError::AlreadyShutdown)
+        ));
+    }
+
+    #[test]
+    fn drop_shuts_down_each_live_provider() {
+        let tracer = SdkTracerProvider::builder().build();
+        let meter = SdkMeterProvider::builder().build();
+        let logger = SdkLoggerProvider::builder().build();
+        drop(OtelGuard::new(
+            Some(tracer.clone()),
+            Some(meter.clone()),
+            Some(logger.clone()),
+        ));
+        assert!(matches!(
+            tracer.shutdown(),
+            Err(OTelSdkError::AlreadyShutdown)
+        ));
+        assert!(matches!(
+            meter.shutdown(),
+            Err(OTelSdkError::AlreadyShutdown)
+        ));
+        assert!(matches!(
+            logger.shutdown(),
+            Err(OTelSdkError::AlreadyShutdown)
+        ));
+    }
+
+    #[cfg(feature = "subscriber")]
+    #[test]
+    fn drop_warns_for_each_failure_in_provider_order() {
+        use std::sync::{Arc, Mutex};
+        use tracing_subscriber::prelude::*;
+
+        #[derive(Clone, Default)]
+        struct Warnings(Arc<Mutex<Vec<String>>>);
+
+        impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Warnings {
+            fn on_event(
+                &self,
+                event: &tracing::Event<'_>,
+                _: tracing_subscriber::layer::Context<'_, S>,
+            ) {
+                if *event.metadata().level() == tracing::Level::WARN
+                    && event.metadata().target() == module_path!().trim_end_matches("::tests")
+                {
+                    event.record(
+                        &mut |field: &tracing::field::Field, value: &dyn std::fmt::Debug| {
+                            if field.name() == "message" {
+                                self.0.lock().unwrap().push(format!("{value:?}"));
+                            }
+                        },
+                    );
+                }
+            }
         }
-        if let Some(meter_provider) = self.meter_provider.take()
-            && let Err(err) = meter_provider.shutdown()
-        {
-            warn!("Failed to shutdown meter provider: {err:?}");
-        }
-        if let Some(logger_provider) = self.logger_provider.take()
-            && let Err(err) = logger_provider.shutdown()
-        {
-            warn!("Failed to shutdown logger provider: {err:?}");
-        }
+
+        let guard = closed_guard();
+        let warnings = Warnings::default();
+        tracing::subscriber::with_default(
+            tracing_subscriber::registry().with(warnings.clone()),
+            || drop(guard),
+        );
+        assert_eq!(
+            *warnings.0.lock().unwrap(),
+            ["tracer", "meter", "logger"]
+                .map(|name| format!("Failed to shutdown {name} provider: AlreadyShutdown"))
+        );
     }
 }
