@@ -10,6 +10,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Keep integration tests independent of process-wide sampling and span attribute limits.
+
 - Mark service and response-body failures as OpenTelemetry errors even when failure events use WARN or INFO.
 - Stop marking every response span as `OK`, allowing failure callbacks to record OpenTelemetry errors while successful spans retain an unset status.
 
