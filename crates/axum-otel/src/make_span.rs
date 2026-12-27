@@ -91,13 +91,10 @@ impl<B> MakeSpan<B> for AxumOtelSpanCreator {
             .get::<ConnectInfo<SocketAddr>>()
             .map(|ConnectInfo(addr)| *addr);
 
-        let span_name = http_route.as_ref().map_or_else(
-            || http_method.to_string(),
-            |route| format!("{http_method} {route}"),
-        );
+        let span_name = http_route.map(|route| format!("{http_method} {route}"));
 
         make_request_span(self.level, request, |span| {
-            span.record("otel.name", span_name.as_str());
+            span.record("otel.name", span_name.as_deref().unwrap_or(http_method));
             span.record("otel.kind", tracing::field::debug(SpanKind::Server));
             if let Some(route) = http_route {
                 span.record("http.route", route);

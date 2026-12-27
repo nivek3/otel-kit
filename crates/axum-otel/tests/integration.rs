@@ -62,6 +62,39 @@ fn app() -> Router<()> {
 }
 
 #[test]
+fn unmatched_span_uses_only_the_method_as_its_name() {
+    use tower_http::trace::MakeSpan;
+
+    let exporter = InMemorySpanExporter::default();
+    let provider = SdkTracerProvider::builder()
+        .with_sampler(Sampler::AlwaysOn)
+        .with_span_limits(Default::default())
+        .with_simple_exporter(exporter.clone())
+        .build();
+    let subscriber = Registry::default().with(tracing_opentelemetry::OpenTelemetryLayer::new(
+        provider.tracer("unmatched-test"),
+    ));
+    let request = Request::builder()
+        .method(Method::PATCH)
+        .uri("/items/482?mode=preview")
+        .body(())
+        .unwrap();
+    tracing::subscriber::with_default(subscriber, || {
+        drop(AxumOtelSpanCreator::new().make_span(&request));
+    });
+    provider.force_flush().unwrap();
+    let spans = exporter.get_finished_spans().unwrap();
+    assert_eq!(spans.len(), 1);
+    assert_eq!(spans[0].name, "PATCH");
+    assert_eq!(span_attr(&spans[0], "http.route"), None);
+    assert_eq!(
+        span_attr(&spans[0], "url.path").as_deref(),
+        Some("/items/482")
+    );
+    provider.shutdown().unwrap();
+}
+
+#[test]
 fn failure_status_does_not_depend_on_event_level() {
     use tower_http::{classify::ServerErrorsFailureClass, trace::OnFailure};
 
