@@ -139,7 +139,8 @@ pub struct LoggerFileAppender {
     #[serde(default)]
     pub filename_suffix: Option<String>,
 
-    /// Set the logger file appender keep max log files.
+    /// Maximum number of matching log files, including the current file.
+    /// Defaults to 5. Set to 0 to disable the file count limit.
     #[serde(default = "default::max_log_files")]
     pub max_log_files: usize,
 }

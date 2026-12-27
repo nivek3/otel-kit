@@ -15,6 +15,20 @@ struct TestFmtSpan {
 }
 
 #[test]
+fn file_retention_defaults_only_when_omitted() {
+    for (input, expected) in [
+        (r#"{"file_appender":{"enable":true}}"#, 5),
+        (r#"{"file_appender":{"enable":true,"max_log_files":0}}"#, 0),
+        (r#"{"file_appender":{"enable":true,"max_log_files":1}}"#, 1),
+    ] {
+        let logger: Logger = serde_json::from_str(input).unwrap();
+        let file = logger.file_appender.expect("configured file appender");
+        assert!(file.enable);
+        assert_eq!(file.max_log_files, expected, "{input}");
+    }
+}
+
+#[test]
 #[serial]
 fn test_logger_builder() {
     let logger = Logger::new("test-service")

@@ -58,7 +58,11 @@ File settings use the `LOG_FILE` prefix:
 | `LOG_FILE_DIR` | Output directory |
 | `LOG_FILE_FILENAME_PREFIX` | Filename prefix |
 | `LOG_FILE_FILENAME_SUFFIX` | Filename suffix |
-| `LOG_FILE_MAX_LOG_FILES` | Maximum retained files |
+| `LOG_FILE_MAX_LOG_FILES` | Maximum retained files, including the current file (default `5`) |
+
+Set `LOG_FILE_MAX_LOG_FILES=0` to disable the file count limit. A limit of
+`1` leaves room only for the current file. The rolling appender can remove
+matching files at startup, so a limit of `1` may discard the previous run’s logs.
 
 With no `LOG_FILE_*` variables, no file appender is configured. If any are
 present, `LOG_FILE_ENABLE` is required and the complete file configuration must
