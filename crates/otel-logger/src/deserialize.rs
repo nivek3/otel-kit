@@ -62,34 +62,36 @@ pub fn deserialize_span_events<'de, D>(deserializer: D) -> Result<FmtSpan, D::Er
 where
     D: serde::Deserializer<'de>,
 {
-    let s = String::deserialize(deserializer)?;
-    let s = s.trim();
+    const EVENTS: [(&str, FmtSpan); 7] = [
+        ("NEW", FmtSpan::NEW),
+        ("ENTER", FmtSpan::ENTER),
+        ("EXIT", FmtSpan::EXIT),
+        ("CLOSE", FmtSpan::CLOSE),
+        ("NONE", FmtSpan::NONE),
+        ("ACTIVE", FmtSpan::ACTIVE),
+        ("FULL", FmtSpan::FULL),
+    ];
 
-    if s.is_empty() {
-        return Ok(FmtSpan::NONE);
+    let input = String::deserialize(deserializer)?;
+    let mut result = FmtSpan::NONE;
+    if input.trim().is_empty() {
+        return Ok(result);
     }
 
-    let mut result = FmtSpan::NONE;
-
-    for part in s.split('|').map(|p| p.trim()) {
-        let event = part
+    for part in input.split('|').map(str::trim) {
+        let name = part
             .strip_prefix("FMT::")
             .or_else(|| part.strip_prefix("FmtSpan::"));
-        let span = match event {
-            Some("NEW") => FmtSpan::NEW,
-            Some("ENTER") => FmtSpan::ENTER,
-            Some("EXIT") => FmtSpan::EXIT,
-            Some("CLOSE") => FmtSpan::CLOSE,
-            Some("NONE") => FmtSpan::NONE,
-            Some("ACTIVE") => FmtSpan::ACTIVE,
-            Some("FULL") => return Ok(FmtSpan::FULL),
-            _ => {
-                return Err(serde::de::Error::custom(format!(
-                    "Invalid span events: '{part}'. Valid options: FMT::NEW, FMT::ENTER, FMT::EXIT, FMT::CLOSE, FMT::NONE, FMT::ACTIVE, FMT::FULL"
-                )));
-            }
+        let Some((_, event)) = EVENTS.into_iter().find(|(key, _)| Some(*key) == name) else {
+            let options = EVENTS.map(|(key, _)| key).join(", FMT::");
+            return Err(serde::de::Error::custom(format!(
+                "Invalid span events: '{part}'. Valid options: FMT::{options}"
+            )));
         };
-        result |= span;
+        if event == FmtSpan::FULL {
+            return Ok(event);
+        }
+        result |= event;
     }
 
     Ok(result)
