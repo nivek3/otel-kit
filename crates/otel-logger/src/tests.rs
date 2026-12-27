@@ -101,6 +101,7 @@ fn test_deserialize_span_events_fmt_format() {
 #[test]
 #[serial]
 fn test_deserialize_span_events_empty() {
+    assert_eq!(parse_events(" \t\n ").unwrap(), FmtSpan::NONE);
     let result: TestFmtSpan = serde_json::from_str(r#"{"span_events": ""}"#).unwrap();
     assert_eq!(result.span_events, FmtSpan::NONE);
 }
