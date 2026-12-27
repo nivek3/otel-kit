@@ -23,6 +23,19 @@ use tower_http::trace::TraceLayer;
 use tracing::instrument;
 use tracing_subscriber::{Registry, layer::SubscriberExt};
 
+fn test_provider() -> (InMemorySpanExporter, SdkTracerProvider) {
+    let exporter = InMemorySpanExporter::default();
+    let provider = SdkTracerProvider::builder()
+        // Keep ambient sampling and span limits from suppressing test observations.
+        .with_sampler(Sampler::AlwaysOn)
+        .with_span_limits(Default::default())
+        .with_id_generator(RandomIdGenerator::default())
+        .with_simple_exporter(exporter.clone())
+        .with_resource(Resource::builder().build())
+        .build();
+    (exporter, provider)
+}
+
 fn test_lock() -> &'static Mutex<()> {
     static TEST_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
     TEST_LOCK.get_or_init(|| Mutex::new(()))
@@ -65,12 +78,7 @@ fn app() -> Router<()> {
 fn unmatched_span_uses_only_the_method_as_its_name() {
     use tower_http::trace::MakeSpan;
 
-    let exporter = InMemorySpanExporter::default();
-    let provider = SdkTracerProvider::builder()
-        .with_sampler(Sampler::AlwaysOn)
-        .with_span_limits(Default::default())
-        .with_simple_exporter(exporter.clone())
-        .build();
+    let (exporter, provider) = test_provider();
     let subscriber = Registry::default().with(tracing_opentelemetry::OpenTelemetryLayer::new(
         provider.tracer("unmatched-test"),
     ));
@@ -113,10 +121,7 @@ fn failure_status_does_not_depend_on_event_level() {
                 false,
             ),
         ] {
-            let exporter = InMemorySpanExporter::default();
-            let provider = SdkTracerProvider::builder()
-                .with_simple_exporter(exporter.clone())
-                .build();
+            let (exporter, provider) = test_provider();
             let subscriber = Registry::default().with(
                 tracing_opentelemetry::OpenTelemetryLayer::new(provider.tracer("failure-test")),
             );
@@ -153,13 +158,7 @@ async fn test_axum_otel_middleware() {
     let _test_guard = test_lock().lock().await;
 
     // Set up in-memory exporter for testing
-    let exporter = InMemorySpanExporter::default();
-    let provider: SdkTracerProvider = SdkTracerProvider::builder()
-        .with_sampler(Sampler::AlwaysOn)
-        .with_id_generator(RandomIdGenerator::default())
-        .with_simple_exporter(exporter.clone())
-        .with_resource(Resource::builder().build())
-        .build();
+    let (exporter, provider) = test_provider();
 
     global::set_tracer_provider(provider.clone());
 
@@ -280,13 +279,7 @@ async fn test_axum_otel_middleware() {
 async fn test_axum_otel_omits_missing_peer() {
     let _test_guard = test_lock().lock().await;
 
-    let exporter = InMemorySpanExporter::default();
-    let provider: SdkTracerProvider = SdkTracerProvider::builder()
-        .with_sampler(Sampler::AlwaysOn)
-        .with_id_generator(RandomIdGenerator::default())
-        .with_simple_exporter(exporter.clone())
-        .with_resource(Resource::builder().build())
-        .build();
+    let (exporter, provider) = test_provider();
 
     global::set_tracer_provider(provider.clone());
 
@@ -327,6 +320,7 @@ async fn test_axum_otel_omits_missing_peer() {
         .find(|s| s.name == "GET /")
         .expect("Request span not found");
 
+    assert_eq!(span_attr(request_span, "url.path").as_deref(), Some("/"));
     assert_eq!(
         span_attr(request_span, "client.address"),
         None,
