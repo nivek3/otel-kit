@@ -67,7 +67,7 @@ pub fn make_request_span<B>(
     if let Ok(Some(authority)) = http_extract::extract_request_authority(request) {
         let host = authority.host();
         let address = host.trim_start_matches('[').trim_end_matches(']');
-        span.record("server.address", address.to_string());
+        span.record("server.address", address);
         if let Some(port) = authority.port_u16() {
             span.record("server.port", i64::from(port));
         }
