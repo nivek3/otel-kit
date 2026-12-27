@@ -132,30 +132,6 @@ fn test_logger_with_file_appender() {
 
 #[test]
 #[serial]
-#[cfg(feature = "env")]
-fn test_env_file_appender_parsing() {
-    use super::env::init_logger_from_env;
-
-    #[allow(unsafe_code)]
-    unsafe {
-        std::env::set_var("LOG_FILE_ENABLE", "true");
-        std::env::set_var("LOG_FORMAT", "json");
-    }
-
-    let logger = init_logger_from_env(None).unwrap();
-    assert_eq!(logger.format, LogFormat::Json);
-    let file_appender = logger.file_appender.expect("file_appender should be Some");
-    assert!(file_appender.enable);
-
-    #[allow(unsafe_code)]
-    unsafe {
-        std::env::remove_var("LOG_FILE_ENABLE");
-        std::env::remove_var("LOG_FORMAT");
-    }
-}
-
-#[test]
-#[serial]
 fn test_logger_console_control() {
     let logger = Logger::new("test-service");
     assert!(logger.console_enabled);
@@ -164,52 +140,78 @@ fn test_logger_console_control() {
     assert!(!logger.console_enabled);
 }
 
-#[test]
-#[serial]
 #[cfg(feature = "env")]
-fn file_environment_configuration_rejects_invalid_and_removed_settings() {
-    let absent = Logger::from_env(Some("OTEL_KIT_CONFIG_TEST")).unwrap();
-    assert!(absent.file_appender.is_none());
+fn run_file_env_case(case: &str, vars: &[(&str, &str)]) {
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "tests::file_env_child", "--nocapture"])
+        .env_clear()
+        .env("OTEL_KIT_CHILD_CASE", case)
+        .envs(vars.iter().copied())
+        .output()
+        .unwrap();
+    // An unmatched --exact filter also exits successfully.
+    assert!(
+        output.status.success()
+            && String::from_utf8_lossy(&output.stdout).contains("file-env-case-ok"),
+        "{case} {vars:?}: {output:?}"
+    );
+}
 
-    let cases = [
-        ("ENABLE", "true", true),
-        ("ENABLE", "false", true),
-        ("ENABLE", "invalid", false),
-        ("FORMAT", "json", false),
-        ("LEVEL", "warn", false),
-        ("ANSI", "false", false),
-        ("ROTATION", "invalid", false),
-        ("MAX_LOG_FILES", "invalid", false),
-    ];
-    for (field, value, valid) in cases {
-        let key = format!("OTEL_KIT_CONFIG_TEST_FILE_{field}");
-        #[allow(unsafe_code)]
-        unsafe {
-            std::env::set_var("OTEL_KIT_CONFIG_TEST_FILE_ENABLE", "true");
-            std::env::set_var(&key, value);
-        }
+#[cfg(feature = "env")]
+#[test]
+fn file_env_child() {
+    let Ok(case) = std::env::var("OTEL_KIT_CHILD_CASE") else {
+        return;
+    };
+    if case == "default" {
+        let logger = init_logger_from_env(None).unwrap();
+        assert_eq!(logger.format, LogFormat::Json);
+        assert!(logger.file_appender.unwrap().enable);
+    } else {
         let result = Logger::from_env(Some("OTEL_KIT_CONFIG_TEST"));
-        #[allow(unsafe_code)]
-        unsafe {
-            std::env::remove_var(&key);
-            std::env::remove_var("OTEL_KIT_CONFIG_TEST_FILE_ENABLE");
-        }
-        if valid {
-            assert!(result.unwrap().file_appender.is_some());
-        } else {
-            let error = result.unwrap_err().to_string();
-            assert!(error.contains("OTEL_KIT_CONFIG_TEST_FILE"), "{error}");
+        match case.as_str() {
+            "absent" => assert!(result.unwrap().file_appender.is_none()),
+            "true" | "false" => assert_eq!(
+                result.unwrap().file_appender.unwrap().enable,
+                case == "true"
+            ),
+            "invalid" => {
+                let error = result.unwrap_err().to_string();
+                assert!(error.contains("OTEL_KIT_CONFIG_TEST_FILE"), "{error}");
+            }
+            _ => panic!("unknown file configuration case {case}"),
         }
     }
+    println!("file-env-case-ok");
+}
 
-    #[allow(unsafe_code)]
-    unsafe {
-        std::env::set_var("OTEL_KIT_CONFIG_TEST_FILE_DIR", "./logs");
+#[cfg(feature = "env")]
+#[test]
+fn test_env_file_appender_parsing() {
+    run_file_env_case(
+        "default",
+        &[("LOG_FILE_ENABLE", "true"), ("LOG_FORMAT", "json")],
+    );
+}
+
+#[cfg(feature = "env")]
+#[test]
+fn file_environment_configuration_rejects_invalid_and_removed_settings() {
+    const ENABLE: &str = "OTEL_KIT_CONFIG_TEST_FILE_ENABLE";
+    run_file_env_case("absent", &[]);
+    for value in ["true", "false"] {
+        run_file_env_case(value, &[(ENABLE, value)]);
     }
-    let incomplete = Logger::from_env(Some("OTEL_KIT_CONFIG_TEST"));
-    #[allow(unsafe_code)]
-    unsafe {
-        std::env::remove_var("OTEL_KIT_CONFIG_TEST_FILE_DIR");
+    run_file_env_case("invalid", &[(ENABLE, "invalid")]);
+    for (field, value) in [
+        ("FORMAT", "json"),
+        ("LEVEL", "warn"),
+        ("ANSI", "false"),
+        ("ROTATION", "invalid"),
+        ("MAX_LOG_FILES", "invalid"),
+    ] {
+        let key = format!("OTEL_KIT_CONFIG_TEST_FILE_{field}");
+        run_file_env_case("invalid", &[(ENABLE, "true"), (&key, value)]);
     }
-    assert!(incomplete.is_err(), "file settings require an ENABLE value");
+    run_file_env_case("invalid", &[("OTEL_KIT_CONFIG_TEST_FILE_DIR", "./logs")]);
 }
