@@ -63,8 +63,9 @@ where
     D: serde::Deserializer<'de>,
 {
     let input = String::deserialize(deserializer)?;
+    let input = input.trim();
     let mut result = FmtSpan::NONE;
-    if input.trim().is_empty() {
+    if input.is_empty() {
         return Ok(result);
     }
 
