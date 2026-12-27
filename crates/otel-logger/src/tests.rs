@@ -14,6 +14,50 @@ struct TestFmtSpan {
     span_events: FmtSpan,
 }
 
+fn parse_events(input: &str) -> Result<FmtSpan, serde_json::Error> {
+    serde_json::from_value::<TestFmtSpan>(serde_json::json!({ "span_events": input }))
+        .map(|config| config.span_events)
+}
+
+#[test]
+fn span_event_prefixes_are_interchangeable() {
+    for (name, expected) in [
+        ("NEW", FmtSpan::NEW),
+        ("ENTER", FmtSpan::ENTER),
+        ("EXIT", FmtSpan::EXIT),
+        ("CLOSE", FmtSpan::CLOSE),
+        ("NONE", FmtSpan::NONE),
+        ("ACTIVE", FmtSpan::ACTIVE),
+        ("FULL", FmtSpan::FULL),
+    ] {
+        for prefix in ["FMT::", "FmtSpan::"] {
+            assert_eq!(parse_events(&format!("{prefix}{name}")).unwrap(), expected);
+        }
+    }
+    assert_eq!(
+        parse_events(" FMT::NEW | FmtSpan::NONE | FmtSpan::CLOSE ").unwrap(),
+        FmtSpan::NEW | FmtSpan::CLOSE
+    );
+}
+
+#[test]
+fn span_events_stop_at_full_or_the_first_error() {
+    assert_eq!(parse_events("FmtSpan::FULL|BAD").unwrap(), FmtSpan::FULL);
+    for input in [
+        "NEW",
+        "FMT::FMT::NEW",
+        "FMT:: NEW",
+        "FMT::NEW|",
+        "BAD|FMT::FULL",
+    ] {
+        assert!(parse_events(input).is_err(), "{input}");
+    }
+    assert_eq!(
+        parse_events(" FmtSpan::BAD ").unwrap_err().to_string(),
+        "Invalid span events: 'FmtSpan::BAD'. Valid options: FMT::NEW, FMT::ENTER, FMT::EXIT, FMT::CLOSE, FMT::NONE, FMT::ACTIVE, FMT::FULL"
+    );
+}
+
 #[test]
 fn file_retention_defaults_only_when_omitted() {
     for (input, expected) in [
