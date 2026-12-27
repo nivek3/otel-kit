@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Share HTTP header handling across request and response trace propagation.
+
 ### Fixed
 
 - Upgrade to `http-extract` 0.1.4 and directly re-export its Result-based request ID, singular header text, and URL scheme APIs. Remove the forwarding wrappers and local `Forwarded` proto parser; preserve errors for callers and omit invalid optional metadata only at span recording. Proxy schemes are now validated and normalized, with the first validated XFP protocol selected.
