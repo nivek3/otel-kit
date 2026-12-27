@@ -51,39 +51,26 @@ pub fn set_otel_parent(headers: &http::HeaderMap, span: &tracing::Span) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use opentelemetry::global;
     use opentelemetry::trace::TraceContextExt as _;
     use opentelemetry::trace::TracerProvider as _;
-    use opentelemetry::{KeyValue, global};
-    use opentelemetry_sdk::Resource;
     use opentelemetry_sdk::propagation::TraceContextPropagator;
+    use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider};
     use tracing::{Level, Span};
     use tracing_opentelemetry::OpenTelemetrySpanExt as _;
     use tracing_subscriber::layer::SubscriberExt;
-    use tracing_subscriber::util::SubscriberInitExt;
 
-    fn init_tracing() {
+    fn with_tracing(test: impl FnOnce()) {
         global::set_text_map_propagator(TraceContextPropagator::new());
-
-        let otlp_exporter = opentelemetry_otlp::SpanExporter::builder()
-            .with_tonic()
-            .build()
-            .expect("Failed to build the span exporter");
-        let provider = opentelemetry_sdk::trace::SdkTracerProvider::builder()
-            .with_batch_exporter(otlp_exporter)
-            .with_resource(
-                Resource::builder()
-                    .with_attribute(KeyValue::new("service.name", env!("CARGO_CRATE_NAME")))
-                    .build(),
-            )
+        let provider = SdkTracerProvider::builder()
+            .with_sampler(Sampler::AlwaysOn)
+            .with_simple_exporter(InMemorySpanExporter::default())
             .build();
         let tracer = provider.tracer(env!("CARGO_CRATE_NAME"));
-        let telemetry = tracing_opentelemetry::layer().with_tracer(tracer);
-        tracing_subscriber::registry()
-            .with(telemetry)
-            .try_init()
-            .unwrap_or_default();
-
-        let _root_span = tracing::info_span!("root_span").entered();
+        let subscriber =
+            tracing_subscriber::registry().with(tracing_opentelemetry::layer().with_tracer(tracer));
+        tracing::subscriber::with_default(subscriber, test);
+        provider.shutdown().unwrap();
     }
 
     fn create_span() -> Span {
@@ -131,39 +118,44 @@ mod tests {
         assert_eq!(updates.load(Ordering::Relaxed), 0);
     }
 
-    #[tokio::test]
-    async fn test_set_otel_parent_without_headers() {
-        init_tracing();
-        let headers = http::HeaderMap::new();
-        let span = create_span();
-        set_otel_parent(&headers, &span);
-
-        let trace_id = span.context().span().span_context().trace_id().to_string();
-        assert!(!trace_id.is_empty());
+    #[test]
+    fn test_set_otel_parent_without_headers() {
+        with_tracing(|| {
+            let span = create_span();
+            set_otel_parent(&http::HeaderMap::new(), &span);
+            assert!(span.context().span().span_context().is_valid());
+        });
     }
 
-    #[tokio::test]
-    async fn test_set_otel_parent_with_valid_traceparent() {
-        init_tracing();
-        let mut headers = http::HeaderMap::new();
-        let expected_trace_id = "4bf92f3577b34da6a3ce929d0e0e4736";
-        let traceparent = format!("00-{expected_trace_id}-00f067aa0ba902b7-01");
-        headers.insert("traceparent", traceparent.parse().unwrap());
-
-        let span = create_span();
-        set_otel_parent(&headers, &span);
-
-        let trace_id = span.context().span().span_context().trace_id().to_string();
-        assert_eq!(trace_id, expected_trace_id);
+    #[test]
+    fn test_set_otel_parent_with_valid_traceparent() {
+        with_tracing(|| {
+            let mut headers = http::HeaderMap::new();
+            let expected_trace_id = "4bf92f3577b34da6a3ce929d0e0e4736";
+            let traceparent = format!("00-{expected_trace_id}-00f067aa0ba902b7-01");
+            headers.insert("traceparent", traceparent.parse().unwrap());
+            let span = create_span();
+            set_otel_parent(&headers, &span);
+            let context = span.context();
+            assert!(context.span().span_context().is_valid());
+            assert_eq!(
+                context.span().span_context().trace_id().to_string(),
+                expected_trace_id
+            );
+        });
     }
 
-    #[tokio::test]
-    async fn test_current_trace_id() {
-        init_tracing();
-        let span = create_span();
-        let _entered = span.enter();
-        let outer_trace_id = span.context().span().span_context().trace_id();
-        let trace_id = current_trace_id();
-        assert_eq!(outer_trace_id, trace_id);
+    #[test]
+    fn current_ids_match_the_entered_span() {
+        with_tracing(|| {
+            let span = create_span();
+            let _entered = span.enter();
+            let context = span.context();
+            let active = context.span();
+            let expected = active.span_context();
+            assert!(expected.is_valid());
+            assert_eq!(current_trace_id(), expected.trace_id());
+            assert_eq!(current_span_id(), expected.span_id());
+        });
     }
 }
