@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Isolate endpoint selection tests from process-wide environment variables.
+
 - Return subscriber installation errors instead of panicking, and shut down the supplied providers if installation fails.
 - Install the global trace-context propagator only after tracer provider construction succeeds.
 

@@ -33,26 +33,13 @@ use std::env::var;
 /// `true` if either the signal-specific endpoint or the global OTLP endpoint is
 /// configured with a non-empty value.
 fn exporter_enabled(endpoint_env: &str) -> bool {
-    endpoint_configured(endpoint_env) || endpoint_configured(OTEL_EXPORTER_OTLP_ENDPOINT)
+    exporter_enabled_with(endpoint_env, |key| var(key).ok())
 }
 
-/// Check whether an endpoint environment variable has a usable value.
-///
-/// Empty or whitespace-only values are treated as unset so templated
-/// deployments can leave endpoint variables empty without accidentally enabling
-/// OTLP exporters.
-///
-/// # Arguments
-///
-/// * `endpoint_env` - The endpoint environment variable to check.
-///
-/// # Returns
-///
-/// `true` if the environment variable exists and contains a non-empty value.
-fn endpoint_configured(endpoint_env: &str) -> bool {
-    var(endpoint_env)
-        .ok()
-        .is_some_and(|value| !value.trim().is_empty())
+fn exporter_enabled_with(signal: &str, lookup: impl Fn(&str) -> Option<String>) -> bool {
+    [signal, OTEL_EXPORTER_OTLP_ENDPOINT]
+        .into_iter()
+        .any(|key| lookup(key).is_some_and(|value| !value.trim().is_empty()))
 }
 
 /// Initialize a tracer provider for OpenTelemetry tracing.
@@ -190,84 +177,55 @@ pub fn init_logger_provider(resource: &Resource) -> Result<SdkLoggerProvider> {
 #[cfg(test)]
 mod tests {
     use super::{
-        OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
-        OTEL_EXPORTER_OTLP_METRICS_ENDPOINT, OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, exporter_enabled,
+        OTEL_EXPORTER_OTLP_ENDPOINT as GLOBAL, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT as LOGS,
+        OTEL_EXPORTER_OTLP_METRICS_ENDPOINT as METRICS,
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT as TRACES, exporter_enabled_with,
     };
-    use std::sync::Mutex;
 
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    const SIGNALS: [&str; 3] = [TRACES, METRICS, LOGS];
 
-    fn clear_endpoint_envs() {
-        unsafe {
-            std::env::remove_var(OTEL_EXPORTER_OTLP_ENDPOINT);
-            std::env::remove_var(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT);
-            std::env::remove_var(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT);
-            std::env::remove_var(OTEL_EXPORTER_OTLP_LOGS_ENDPOINT);
+    #[test]
+    fn missing_and_blank_endpoints_disable_exporters() {
+        for signal in SIGNALS {
+            assert!(!exporter_enabled_with(signal, |_| None));
+            assert!(!exporter_enabled_with(signal, |key| {
+                Some(if key == GLOBAL { "  " } else { "" }.to_owned())
+            }));
         }
     }
 
     #[test]
-    fn exporter_is_disabled_without_global_or_signal_endpoint() {
-        let _guard = ENV_LOCK
-            .lock()
-            .expect("environment lock should not be poisoned");
-        clear_endpoint_envs();
-
-        assert!(!exporter_enabled(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
-        assert!(!exporter_enabled(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT));
-        assert!(!exporter_enabled(OTEL_EXPORTER_OTLP_LOGS_ENDPOINT));
+    fn global_endpoint_enables_missing_or_blank_signals() {
+        for signal in SIGNALS {
+            for local in [None, Some("  ")] {
+                assert!(exporter_enabled_with(signal, |key| {
+                    if key == GLOBAL {
+                        Some("http://localhost:4317".to_owned())
+                    } else {
+                        local.map(str::to_owned)
+                    }
+                }));
+            }
+        }
     }
 
     #[test]
-    fn exporter_is_disabled_with_empty_endpoint() {
-        let _guard = ENV_LOCK
-            .lock()
-            .expect("environment lock should not be poisoned");
-        clear_endpoint_envs();
-        unsafe {
-            std::env::set_var(OTEL_EXPORTER_OTLP_ENDPOINT, " ");
-            std::env::set_var(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT, "");
+    fn signal_endpoint_enables_only_its_own_exporter() {
+        for configured in SIGNALS {
+            for signal in SIGNALS {
+                let enabled = exporter_enabled_with(signal, |key| {
+                    (key == configured).then(|| "http://localhost:4318".to_owned())
+                });
+                assert_eq!(enabled, signal == configured);
+            }
         }
-
-        assert!(!exporter_enabled(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
-
-        clear_endpoint_envs();
     }
 
     #[test]
-    fn exporter_is_enabled_with_global_endpoint() {
-        let _guard = ENV_LOCK
-            .lock()
-            .expect("environment lock should not be poisoned");
-        clear_endpoint_envs();
-        unsafe {
-            std::env::set_var(OTEL_EXPORTER_OTLP_ENDPOINT, "http://localhost:4317");
-        }
-
-        assert!(exporter_enabled(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
-        assert!(exporter_enabled(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT));
-        assert!(exporter_enabled(OTEL_EXPORTER_OTLP_LOGS_ENDPOINT));
-
-        clear_endpoint_envs();
-    }
-
-    #[test]
-    fn exporter_is_enabled_with_signal_endpoint() {
-        let _guard = ENV_LOCK
-            .lock()
-            .expect("environment lock should not be poisoned");
-        clear_endpoint_envs();
-        unsafe {
-            std::env::set_var(
-                OTEL_EXPORTER_OTLP_TRACES_ENDPOINT,
-                "http://localhost:4318/v1/traces",
-            );
-        }
-
-        assert!(exporter_enabled(OTEL_EXPORTER_OTLP_TRACES_ENDPOINT));
-        assert!(!exporter_enabled(OTEL_EXPORTER_OTLP_METRICS_ENDPOINT));
-        assert!(!exporter_enabled(OTEL_EXPORTER_OTLP_LOGS_ENDPOINT));
-
-        clear_endpoint_envs();
+    fn configured_signal_skips_global_lookup() {
+        assert!(exporter_enabled_with(TRACES, |key| {
+            assert_eq!(key, TRACES);
+            Some("http://localhost:4318".to_owned())
+        }));
     }
 }
