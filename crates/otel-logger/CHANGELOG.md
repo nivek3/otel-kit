@@ -8,7 +8,7 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ### Changed
 
-- Share prefix parsing across span events while retaining both `FMT::` and `FmtSpan::` spellings.
+- Match span event names directly while retaining both `FMT::` and `FmtSpan::` spellings.
 
 ### Documentation
 
