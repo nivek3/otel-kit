@@ -6,6 +6,10 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ## [Unreleased]
 
+### Documentation
+
+- Clarify the default file retention limit and how to disable it.
+
 ### Fixed
 
 - Format console and file logs once and fan out through native writers, avoiding duplicate dynamic span fields from multiple formatting layers.
