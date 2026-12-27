@@ -72,14 +72,17 @@ where
     let mut result = FmtSpan::NONE;
 
     for part in s.split('|').map(|p| p.trim()) {
-        let span = match part {
-            "FMT::NEW" | "FmtSpan::NEW" => FmtSpan::NEW,
-            "FMT::ENTER" | "FmtSpan::ENTER" => FmtSpan::ENTER,
-            "FMT::EXIT" | "FmtSpan::EXIT" => FmtSpan::EXIT,
-            "FMT::CLOSE" | "FmtSpan::CLOSE" => FmtSpan::CLOSE,
-            "FMT::NONE" | "FmtSpan::NONE" => FmtSpan::NONE,
-            "FMT::ACTIVE" | "FmtSpan::ACTIVE" => FmtSpan::ACTIVE,
-            "FMT::FULL" | "FmtSpan::FULL" => return Ok(FmtSpan::FULL),
+        let event = part
+            .strip_prefix("FMT::")
+            .or_else(|| part.strip_prefix("FmtSpan::"));
+        let span = match event {
+            Some("NEW") => FmtSpan::NEW,
+            Some("ENTER") => FmtSpan::ENTER,
+            Some("EXIT") => FmtSpan::EXIT,
+            Some("CLOSE") => FmtSpan::CLOSE,
+            Some("NONE") => FmtSpan::NONE,
+            Some("ACTIVE") => FmtSpan::ACTIVE,
+            Some("FULL") => return Ok(FmtSpan::FULL),
             _ => {
                 return Err(serde::de::Error::custom(format!(
                     "Invalid span events: '{part}'. Valid options: FMT::NEW, FMT::ENTER, FMT::EXIT, FMT::CLOSE, FMT::NONE, FMT::ACTIVE, FMT::FULL"

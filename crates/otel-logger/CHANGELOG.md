@@ -6,6 +6,10 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ## [Unreleased]
 
+### Changed
+
+- Share prefix parsing across span events while retaining both `FMT::` and `FmtSpan::` spellings.
+
 ### Documentation
 
 - Clarify the default file retention limit and how to disable it.
