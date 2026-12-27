@@ -62,16 +62,6 @@ pub fn deserialize_span_events<'de, D>(deserializer: D) -> Result<FmtSpan, D::Er
 where
     D: serde::Deserializer<'de>,
 {
-    const EVENTS: [(&str, FmtSpan); 7] = [
-        ("NEW", FmtSpan::NEW),
-        ("ENTER", FmtSpan::ENTER),
-        ("EXIT", FmtSpan::EXIT),
-        ("CLOSE", FmtSpan::CLOSE),
-        ("NONE", FmtSpan::NONE),
-        ("ACTIVE", FmtSpan::ACTIVE),
-        ("FULL", FmtSpan::FULL),
-    ];
-
     let input = String::deserialize(deserializer)?;
     let mut result = FmtSpan::NONE;
     if input.trim().is_empty() {
@@ -79,19 +69,20 @@ where
     }
 
     for part in input.split('|').map(str::trim) {
-        let name = part
-            .strip_prefix("FMT::")
-            .or_else(|| part.strip_prefix("FmtSpan::"));
-        let Some((_, event)) = EVENTS.into_iter().find(|(key, _)| Some(*key) == name) else {
-            let options = EVENTS.map(|(key, _)| key).join(", FMT::");
-            return Err(serde::de::Error::custom(format!(
-                "Invalid span events: '{part}'. Valid options: FMT::{options}"
-            )));
-        };
-        if event == FmtSpan::FULL {
-            return Ok(event);
+        match part {
+            "FMT::NEW" | "FmtSpan::NEW" => result |= FmtSpan::NEW,
+            "FMT::ENTER" | "FmtSpan::ENTER" => result |= FmtSpan::ENTER,
+            "FMT::EXIT" | "FmtSpan::EXIT" => result |= FmtSpan::EXIT,
+            "FMT::CLOSE" | "FmtSpan::CLOSE" => result |= FmtSpan::CLOSE,
+            "FMT::NONE" | "FmtSpan::NONE" => continue,
+            "FMT::ACTIVE" | "FmtSpan::ACTIVE" => result |= FmtSpan::ACTIVE,
+            "FMT::FULL" | "FmtSpan::FULL" => return Ok(FmtSpan::FULL),
+            _ => {
+                return Err(serde::de::Error::custom(format!(
+                    "Invalid span events: '{part}'. Valid options: FMT::NEW, FMT::ENTER, FMT::EXIT, FMT::CLOSE, FMT::NONE, FMT::ACTIVE, FMT::FULL"
+                )));
+            }
         }
-        result |= event;
     }
 
     Ok(result)
