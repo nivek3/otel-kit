@@ -109,8 +109,8 @@ Workspace `[workspace.dependencies]` entries must not enable crate features impl
 `otel-logger` exposes Logger without features. Its only optional feature is
 `env = ["dep:config"]`, disabled by default. It always enables `otel-init/subscriber`.
 Do not reintroduce `logger`, `otel`, or the old implicit `opentelemetry-otlp`
-feature. Within the two split crates, `opentelemetry-otlp` is only a development
-dependency of `otel-http`; `otel-init` still uses it as a production dependency.
+feature. `otel-http` uses in-memory exporters for tests. `otel-init` still uses
+`opentelemetry-otlp` as a production dependency.
 
 HTTP modules are at the `otel_http` root, with no `http` or `extract` compatibility
 module. Logger entries, `default`, `setup_tracing`, `init_layer`, and
