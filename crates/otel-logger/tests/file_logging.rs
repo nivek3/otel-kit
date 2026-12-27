@@ -45,13 +45,9 @@ fn outputs_share_format_filter_and_span_fields() {
         fs::create_dir(&dir.0).unwrap();
         let mut command = Command::new(std::env::current_exe().unwrap());
         command.args(["--exact", "file_logging_child", "--nocapture"]);
-        for (key, _) in std::env::vars_os() {
-            let name = key.to_string_lossy();
-            if name.starts_with("OTEL_") || name.starts_with("LOG_") || name == "RUST_LOG" {
-                command.env_remove(key);
-            }
-        }
+        // The configuration source also accepts lowercase and mixed-case keys.
         command
+            .env_clear()
             .env("OTEL_KIT_FILE_TEST_SOURCE", source)
             .env(
                 "LOG_FORMAT",

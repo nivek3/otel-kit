@@ -16,7 +16,7 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ### Fixed
 
-- Isolate file configuration tests from inherited logging settings.
+- Isolate file configuration and output tests from inherited logging settings, including mixed-case keys.
 
 - Format console and file logs once and fan out through native writers, avoiding duplicate dynamic span fields from multiple formatting layers.
 - Shut down already-created providers when a later provider fails to initialize; global registrations are not rolled back.
