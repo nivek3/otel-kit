@@ -19,7 +19,6 @@ The upcoming split release uses the following dependencies:
 [dependencies]
 axum-otel = "0.34"
 axum = { version = "0.8", features = ["macros"] }
-tower-http = { version = "0.6", features = ["trace"] }
 otel-logger = "0.34"
 tracing = "0.1"
 tokio = { version = "1", features = ["full"] }
@@ -33,10 +32,7 @@ use axum::{
     routing::get,
     Router,
 };
-use axum_otel::{AxumOtelOnFailure, AxumOtelOnResponse, AxumOtelSpanCreator};
 use std::net::SocketAddr;
-use tower_http::trace::TraceLayer;
-use tracing::Level;
 use otel_logger::Logger;
 
 async fn handler() -> &'static str {
@@ -50,12 +46,7 @@ async fn main() -> anyhow::Result<()> {
     // Build our application with a route
     let app = Router::new()
         .route("/", get(handler))
-        .layer(
-            TraceLayer::new_for_http()
-                .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO))
-                .on_response(AxumOtelOnResponse::new().level(Level::INFO))
-                .on_failure(AxumOtelOnFailure::new()),
-        );
+        .layer(axum_otel::trace_layer());
 
     // Run it
     let addr = SocketAddr::from(([127, 0, 0, 1], 3000));
@@ -70,6 +61,16 @@ To enable OTLP export, set `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317`
 and `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` before starting the application.
 Set `OTEL_SERVICE_NAME=my-service` to name the resource; the `Logger::new(...)`
 argument only names the tracer's instrumentation scope.
+
+## Failure handling
+
+`axum_otel::trace_layer()` uses INFO for request spans and response events,
+and ERROR for failures. To migrate from `TraceLayer::new_for_http()`, replace
+the manual callback chain with this factory and reapply custom overrides.
+
+A 5xx response fails immediately. For other statuses, a body read error marks
+the span as failed while preserving the HTTP status. Dropping an unread body
+alone does not mark it as failed.
 
 ## Examples
 

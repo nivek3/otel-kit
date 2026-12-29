@@ -43,10 +43,9 @@ use tracing::Level;
 ///
 /// ```rust
 /// use axum_otel::{AxumOtelSpanCreator, Level};
-/// use tower_http::trace::TraceLayer;
 ///
-/// let layer = TraceLayer::new_for_http()
-///     .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO));
+/// let layer = axum_otel::trace_layer()
+///     .make_span_with(AxumOtelSpanCreator::new().level(Level::TRACE));
 /// ```
 #[derive(Clone, Copy, Debug)]
 pub struct AxumOtelSpanCreator {

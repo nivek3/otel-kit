@@ -17,10 +17,9 @@ use tracing::Level;
 ///
 /// ```rust
 /// use axum_otel::{AxumOtelOnResponse, Level};
-/// use tower_http::trace::TraceLayer;
 ///
-/// let layer = TraceLayer::new_for_http()
-///     .on_response(AxumOtelOnResponse::new().level(Level::INFO));
+/// let layer = axum_otel::trace_layer()
+///     .on_response(AxumOtelOnResponse::new().level(Level::DEBUG));
 /// ```
 #[derive(Clone, Copy, Debug)]
 pub struct AxumOtelOnResponse {

@@ -7,7 +7,7 @@
 | `otel-init` | Resources, OTLP providers, subscriber setup, and provider shutdown | You own the subscriber or need provider-level initialization |
 | `otel-http` | Shared inbound HTTP server spans, fields, context propagation, and dynamic macros | You need framework-independent HTTP helpers |
 | `otel-logger` | Application logging and bootstrap for one process | You want the opinionated `Logger` facade |
-| `axum-otel` | Axum-specific `TraceLayer` callbacks | You need inbound Axum request spans |
+| `axum-otel` | Axum request tracing and failure classification | You need inbound Axum request spans |
 
 The dependency direction is:
 
@@ -49,6 +49,8 @@ module and no blanket forwarding of `otel-init` or SDK crates.
 
 ### `axum-otel`
 
+- `trace_layer()` and its return type `AxumOtelTraceLayer`
+- `AxumOtelClassifier`
 - `AxumOtelSpanCreator`
 - `AxumOtelOnResponse`
 - `AxumOtelOnFailure`

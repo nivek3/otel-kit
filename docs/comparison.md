@@ -17,10 +17,11 @@ scope can be exactly what is needed.
 
 ## `axum-otel` and this workspace
 
-`axum-otel` itself stays focused on three `tower-http::TraceLayer` callbacks:
+`axum_otel::trace_layer()` combines HTTP status and body error classification
+with three customizable Tower callbacks.
 
 - `AxumOtelSpanCreator` creates and enriches request spans;
-- `AxumOtelOnResponse` records response status and emits completion events;
+- `AxumOtelOnResponse` records the status and emits an event when headers arrive;
 - `AxumOtelOnFailure` marks classified server failures as OpenTelemetry errors.
 
 The broader, opinionated setup comes from composing it with the other workspace

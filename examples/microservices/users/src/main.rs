@@ -4,15 +4,12 @@ use axum::{
     extract::{Path, State},
     routing::{get, post},
 };
-use axum_otel::{AxumOtelOnFailure, AxumOtelOnResponse, AxumOtelSpanCreator};
 use otel_logger::Logger;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower::ServiceBuilder;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
-use tower_http::trace::TraceLayer;
-use tracing::Level;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct User {
@@ -90,15 +87,10 @@ async fn main() -> Result<()> {
         .layer(
             ServiceBuilder::new()
                 .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
-                .layer(
-                    TraceLayer::new_for_http()
-                        .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO))
-                        .on_response(AxumOtelOnResponse::new().level(Level::INFO))
-                        .on_failure(AxumOtelOnFailure::new().level(Level::ERROR)),
-                )
+                .layer(axum_otel::trace_layer())
                 .layer(PropagateRequestIdLayer::x_request_id()),
         )
-        .route("/health", get(health)) // without request id, the span will not be created
+        .route("/health", get(health)) // Registered outside the tracing and request ID layers.
         .with_state(state);
 
     let listener = TcpListener::bind("0.0.0.0:8081").await?;

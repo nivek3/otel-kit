@@ -174,9 +174,6 @@ Use with `axum-otel` to achieve complete web service observability:
 
 ```rust
 use axum::{routing::get, Router};
-use axum_otel::{AxumOtelSpanCreator, AxumOtelOnResponse, Level};
-use tower::ServiceBuilder;
-use tower_http::trace::TraceLayer;
 use otel_logger::{Logger, LogFormat};
 
 #[tokio::main]
@@ -189,14 +186,7 @@ async fn main() -> anyhow::Result<()> {
     // Build Axum application
     let app = Router::new()
         .route("/api/health", get(health_check))
-        .layer(
-            ServiceBuilder::new()
-                .layer(
-                    TraceLayer::new_for_http()
-                        .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO))
-                        .on_response(AxumOtelOnResponse::new().level(Level::INFO))
-                )
-        );
+        .layer(axum_otel::trace_layer());
     
     // Start server
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;

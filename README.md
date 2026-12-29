@@ -16,8 +16,8 @@
 `otel-kit` is a workspace of four crates with separate
 observability responsibilities:
 
-- `axum-otel` provides `tower-http::TraceLayer` callbacks for inbound Axum
-  request spans;
+- `axum-otel` provides a preconfigured Tower HTTP tracing layer and
+  customizable callbacks for Axum request spans;
 - `otel-http` provides shared HTTP server spans and context propagation;
 - `otel-logger` provides the application logging/bootstrap facade for one process;
 - `otel-init` initializes OpenTelemetry providers and tracing subscribers and
@@ -50,7 +50,7 @@ only its environment configuration requires `env`. See the
 
 ## 🚀 Quick start
 
-This example combines the Axum callbacks with the opinionated `Logger` facade.
+This example combines the Axum tracing layer with the opinionated `Logger` facade.
 The split packages are for the upcoming release; snippets show target versions:
 
 ```toml
@@ -59,16 +59,11 @@ anyhow = "1"
 axum = "0.8"
 axum-otel = "0.34"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
-tower-http = { version = "0.6", features = ["trace"] }
 otel-logger = "0.34"
 ```
 
 ```rust
 use axum::{Router, routing::get};
-use axum_otel::{
-    AxumOtelOnFailure, AxumOtelOnResponse, AxumOtelSpanCreator, Level,
-};
-use tower_http::trace::TraceLayer;
 use otel_logger::{LogFormat, Logger};
 
 async fn health() -> &'static str {
@@ -82,12 +77,9 @@ async fn main() -> anyhow::Result<()> {
         .with_ansi(false)
         .init()?;
 
-    let app = Router::new().route("/health", get(health)).layer(
-        TraceLayer::new_for_http()
-            .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO))
-            .on_response(AxumOtelOnResponse::new().level(Level::INFO))
-            .on_failure(AxumOtelOnFailure::new().level(Level::ERROR)),
-    );
+    let app = Router::new()
+        .route("/health", get(health))
+        .layer(axum_otel::trace_layer());
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await?;
     axum::serve(listener, app).await?;
@@ -134,10 +126,11 @@ scope can be exactly what is needed.
 
 ### `axum-otel` and this workspace
 
-`axum-otel` itself stays focused on three `TraceLayer` callbacks:
+`axum_otel::trace_layer()` combines HTTP status and body error classification
+with three customizable Tower callbacks.
 
 - `AxumOtelSpanCreator` creates and enriches request spans;
-- `AxumOtelOnResponse` records response status and emits completion events;
+- `AxumOtelOnResponse` records the status and emits an event when headers arrive;
 - `AxumOtelOnFailure` marks classified server failures as OpenTelemetry errors.
 
 The broader, opinionated setup comes from composing it with the other workspace

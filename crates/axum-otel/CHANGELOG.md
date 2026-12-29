@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Add `trace_layer()` and the `AxumOtelTraceLayer` type alias for a native Tower layer with INFO request spans, INFO response events, and ERROR failure events. Standalone callback defaults are unchanged.
+- Add `AxumOtelClassifier` to report 5xx responses immediately and classify body read errors on other responses without changing the HTTP status. Switch from `TraceLayer::new_for_http()` to `trace_layer()` to enable this behavior.
+
 ### Changed
 
 - Borrow the HTTP method when naming a request span without a matched route, avoiding a temporary string.

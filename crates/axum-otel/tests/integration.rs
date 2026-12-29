@@ -7,7 +7,7 @@ use axum::{
     http::{Method, Request, StatusCode},
     routing::get,
 };
-use axum_otel::{AxumOtelOnFailure, AxumOtelOnResponse, AxumOtelSpanCreator, Level};
+use axum_otel::{AxumOtelOnFailure, AxumOtelSpanCreator, Level, trace_layer};
 use http_body_util::BodyExt;
 use opentelemetry::{
     global,
@@ -19,7 +19,6 @@ use opentelemetry_sdk::{
 };
 use tokio::sync::Mutex;
 use tower::ServiceExt;
-use tower_http::trace::TraceLayer;
 use tracing::instrument;
 use tracing_subscriber::{Registry, layer::SubscriberExt};
 
@@ -66,12 +65,7 @@ fn app() -> Router<()> {
             "/error",
             get(|| async { StatusCode::INTERNAL_SERVER_ERROR }),
         )
-        .route_layer(
-            TraceLayer::new_for_http()
-                .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO))
-                .on_response(AxumOtelOnResponse::new().level(Level::INFO))
-                .on_failure(AxumOtelOnFailure::new()),
-        )
+        .route_layer(trace_layer())
 }
 
 #[test]
