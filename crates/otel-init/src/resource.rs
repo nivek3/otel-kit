@@ -28,7 +28,7 @@ pub fn get_resource(attributes: &[KeyValue]) -> Resource {
 
 #[cfg(test)]
 mod tests {
-    use opentelemetry::{Key, KeyValue, Value};
+    use opentelemetry::KeyValue;
     use opentelemetry_sdk::Resource;
 
     use super::get_resource;
@@ -48,19 +48,8 @@ mod tests {
 
         let resource = get_resource(&attributes);
 
-        assert_eq!(
-            resource.get(&Key::new("service.name")),
-            Some(Value::String("test-service".into()))
-        );
-
-        assert_eq!(
-            resource.get(&Key::new("env")),
-            Some(Value::String("test".into()))
-        );
-
-        assert_eq!(
-            resource.get(&Key::new("version")),
-            Some(Value::String("1.0.0".into()))
-        );
+        for attribute in attributes {
+            assert_eq!(resource.get(&attribute.key), Some(attribute.value));
+        }
     }
 }

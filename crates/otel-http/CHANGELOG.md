@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Tests
+
+- Run URL scheme, authority and invalid Host header cases independently with `rstest`.
+
 ### Changed
 
 - Share HTTP header handling across request and response trace propagation.

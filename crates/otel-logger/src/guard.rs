@@ -57,14 +57,16 @@ impl LoggerGuard {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::{
         fs,
         io::Write,
-        path::Path,
         sync::mpsc::{self, Sender},
         time::{Duration, SystemTime, UNIX_EPOCH},
     };
+
+    use rstest::rstest;
+
+    use super::*;
 
     const LOG_MARKER: &str = "logger-guard-flush-marker";
     const LOG_RECORDS: usize = 256;
@@ -87,26 +89,18 @@ mod tests {
         }
     }
 
-    #[test]
-    fn dropping_logger_guard_releases_file_writer() {
-        let (guard, _writer, writer_dropped) = logger_guard_with_drop_probe();
+    #[rstest]
+    #[case::drop(drop)]
+    #[case::shutdown(|guard: LoggerGuard| guard.shutdown().unwrap())]
+    fn releases_file_writer(#[case] finish: fn(LoggerGuard)) {
+        let (sender, receiver) = mpsc::channel();
+        let (_writer, worker) = tracing_appender::non_blocking(DropProbe(sender));
+        let guard = LoggerGuard::new(OtelGuard::new(None, None, None), Some(worker));
 
-        drop(guard);
-
-        writer_dropped
+        finish(guard);
+        receiver
             .recv_timeout(Duration::from_secs(1))
-            .expect("file writer should be released with logger guard");
-    }
-
-    #[test]
-    fn shutdown_releases_file_writer() {
-        let (guard, _writer, writer_dropped) = logger_guard_with_drop_probe();
-
-        guard.shutdown().expect("providers should shut down");
-
-        writer_dropped
-            .recv_timeout(Duration::from_secs(1))
-            .expect("file writer should be released after shutdown");
+            .expect("file writer should be released");
     }
 
     #[test]
@@ -137,7 +131,7 @@ mod tests {
             drop(guard);
         });
 
-        let logs = read_logs(&log_dir)?;
+        let logs = fs::read_to_string(log_dir.join("logger-guard.log"))?;
         for index in 0..LOG_RECORDS {
             let record = format!("{LOG_MARKER}-{index:03}|");
             assert!(logs.contains(&record), "missing {record:?}");
@@ -147,30 +141,11 @@ mod tests {
         Ok(())
     }
 
-    fn logger_guard_with_drop_probe() -> (
-        LoggerGuard,
-        tracing_appender::non_blocking::NonBlocking,
-        mpsc::Receiver<()>,
-    ) {
-        let (writer_dropped, receiver) = mpsc::channel();
-        let (writer, worker_guard) = tracing_appender::non_blocking(DropProbe(writer_dropped));
-        let guard = LoggerGuard::new(OtelGuard::new(None, None, None), Some(worker_guard));
-        (guard, writer, receiver)
-    }
-
     fn create_tmp_log_dir() -> std::path::PathBuf {
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("system clock should be after Unix epoch")
             .as_nanos();
         std::env::temp_dir().join(format!("otel-logger-{}-{nonce}", std::process::id()))
-    }
-
-    fn read_logs(log_dir: &Path) -> std::io::Result<String> {
-        let mut logs = String::new();
-        for entry in fs::read_dir(log_dir)? {
-            logs.push_str(&fs::read_to_string(entry?.path())?);
-        }
-        Ok(logs)
     }
 }

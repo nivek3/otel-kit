@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- Show how to attach providers to `OtelGuard` as they initialize and when subscriber installation takes over shutdown.
+
+### Tests
+
+- Cover guard cleanup when meter or logger initialization fails and when no logger is attached.
+- Report endpoint selection and guard cleanup cases separately with `rstest`.
+
 ### Changed
 
 - Share provider shutdown order between explicit cleanup and dropping the guard.

@@ -92,6 +92,11 @@ installed. Providers supplied to that installation are shut down on failure;
 to initialize. Failure cleanup releases any non-blocking file writer owned by
 the Logger initialization path.
 
+When calling the provider helpers directly, attach each successful result to
+an `OtelGuard` before the next `?` (see [provider setup](../crates/otel-init/README.md#provider-setup)).
+For subscriber setup, `init_tracing_subscriber` takes over shutdown only when
+called. The caller handles any failures before that handoff.
+
 Initialization remains a process-startup operation. The public provider helpers
 still register the tracer/meter providers globally, and successful tracer
 construction installs the trace-context propagator. Failure cleanup does not

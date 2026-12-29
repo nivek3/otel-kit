@@ -96,7 +96,7 @@ pub fn make_request_span<B>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use http::{Method, Version};
+    use http::{HeaderValue, Method, Version};
     use opentelemetry::{
         global,
         trace::{SpanKind, TracerProvider as _},
@@ -106,6 +106,7 @@ mod tests {
         propagation::TraceContextPropagator,
         trace::{InMemorySpanExporter, Sampler, SdkTracerProvider},
     };
+    use rstest::rstest;
     use tracing::field;
     use tracing_subscriber::{Registry, layer::SubscriberExt as _};
 
@@ -194,131 +195,108 @@ mod tests {
         }
     }
 
-    #[test]
-    fn request_span_separates_server_address_and_port() {
-        for (uri, host, version, address, port) in [
-            (
-                "/items",
-                "example.com:8443",
-                Version::HTTP_11,
-                "example.com",
-                Some(8443),
-            ),
-            (
-                "/items",
-                "[2001:db8::1]:8443",
-                Version::HTTP_11,
-                "2001:db8::1",
-                Some(8443),
-            ),
-            (
-                "/items",
-                "example.com",
-                Version::HTTP_11,
-                "example.com",
-                None,
-            ),
-            (
-                "/items",
-                "[2001:db8::1]",
-                Version::HTTP_11,
-                "2001:db8::1",
-                None,
-            ),
-            (
-                "https://authority.example:9443/items",
-                "",
-                Version::HTTP_2,
-                "authority.example",
-                Some(9443),
-            ),
-            (
-                "https://authority.example/items",
-                "other.example:8080",
-                Version::HTTP_3,
-                "authority.example",
-                None,
-            ),
-            (
-                "https://[2001:db8::2]:9443/items",
-                "invalid host",
-                Version::HTTP_2,
-                "2001:db8::2",
-                Some(9443),
-            ),
-        ] {
-            let mut request = Request::builder()
-                .uri(uri)
-                .version(version)
-                .header("forwarded", "host=proxy.example:443")
-                .header("x-forwarded-host", "proxy.example:443");
-            if !host.is_empty() {
-                request = request.header("host", host);
-            }
-            let span = export_request_span(request.body(()).unwrap());
-            assert_eq!(
-                span_attr(&span, "server.address"),
-                Some(address.to_owned()),
-                "{uri}, {host}"
-            );
-            let actual_port = span
-                .attributes
-                .iter()
-                .find(|kv| kv.key.as_str() == "server.port")
-                .map(|kv| &kv.value);
-            assert_eq!(
-                actual_port,
-                port.map(opentelemetry::Value::I64).as_ref(),
-                "{uri}, {host}"
-            );
+    #[rstest]
+    #[case::host_port(
+        "/items",
+        Some("example.com:8443"),
+        Version::HTTP_11,
+        "example.com",
+        Some(8443)
+    )]
+    #[case::ipv6_port(
+        "/items",
+        Some("[2001:db8::1]:8443"),
+        Version::HTTP_11,
+        "2001:db8::1",
+        Some(8443)
+    )]
+    #[case::host("/items", Some("example.com"), Version::HTTP_11, "example.com", None)]
+    #[case::ipv6("/items", Some("[2001:db8::1]"), Version::HTTP_11, "2001:db8::1", None)]
+    #[case::authority(
+        "https://authority.example:9443/items",
+        None,
+        Version::HTTP_2,
+        "authority.example",
+        Some(9443)
+    )]
+    #[case::authority_over_host(
+        "https://authority.example/items",
+        Some("other.example:8080"),
+        Version::HTTP_3,
+        "authority.example",
+        None
+    )]
+    #[case::ipv6_authority(
+        "https://[2001:db8::2]:9443/items",
+        Some("invalid host"),
+        Version::HTTP_2,
+        "2001:db8::2",
+        Some(9443)
+    )]
+    fn request_span_separates_server_address_and_port(
+        #[case] uri: &str,
+        #[case] host: Option<&str>,
+        #[case] version: Version,
+        #[case] address: &str,
+        #[case] port: Option<i64>,
+    ) {
+        let mut request = Request::builder()
+            .uri(uri)
+            .version(version)
+            .header("forwarded", "host=proxy.example:443")
+            .header("x-forwarded-host", "proxy.example:443");
+        if let Some(host) = host {
+            request = request.header("host", host);
         }
+        let span = export_request_span(request.body(()).unwrap());
+        assert_eq!(span_attr(&span, "server.address").as_deref(), Some(address));
+        let actual_port = span
+            .attributes
+            .iter()
+            .find(|kv| kv.key.as_str() == "server.port")
+            .map(|kv| &kv.value);
+        assert_eq!(actual_port, port.map(opentelemetry::Value::I64).as_ref());
     }
 
-    #[test]
-    fn request_span_omits_invalid_or_duplicate_host() {
-        for headers in [
-            vec![http::HeaderValue::from_static("invalid host")],
-            vec![http::HeaderValue::from_static("")],
-            vec![http::HeaderValue::from_bytes(&[0xff]).unwrap()],
-            vec![
-                http::HeaderValue::from_static("one.example:8080"),
-                http::HeaderValue::from_static("two.example:9090"),
-            ],
-        ] {
-            let mut request = Request::builder().uri("/items").body(()).unwrap();
-            for value in headers {
-                request.headers_mut().append(http::header::HOST, value);
-            }
-            let span = export_request_span(request);
-            assert_eq!(span_attr(&span, "server.address"), None);
-            assert_eq!(span_attr(&span, "server.port"), None);
-            assert_eq!(span_attr(&span, "url.path"), Some("/items".to_owned()));
+    #[rstest]
+    #[case::invalid(vec![HeaderValue::from_static("invalid host")])]
+    #[case::empty(vec![HeaderValue::from_static("")])]
+    #[case::non_ascii(vec![HeaderValue::from_bytes(&[0xff]).unwrap()])]
+    #[case::duplicate(vec![
+        HeaderValue::from_static("one.example:8080"),
+        HeaderValue::from_static("two.example:9090"),
+    ])]
+    fn request_span_omits_invalid_or_duplicate_host(#[case] headers: Vec<HeaderValue>) {
+        let mut request = Request::builder().uri("/items").body(()).unwrap();
+        for value in headers {
+            request.headers_mut().append(http::header::HOST, value);
         }
+        let span = export_request_span(request);
+        assert_eq!(span_attr(&span, "server.address"), None);
+        assert_eq!(span_attr(&span, "server.port"), None);
+        assert_eq!(span_attr(&span, "url.path").as_deref(), Some("/items"));
     }
 
-    #[test]
-    fn request_span_uses_validated_proxy_scheme() {
-        for (xfp, forwarded, expected) in [
-            (Some("HTTPS, http"), "proto=http", Some("https")),
-            (None, r#"proto="h\ttps""#, Some("https")),
-            (Some(""), "proto=https", None),
-            (Some("https, http_2"), "proto=https", None),
-            (None, "proto=https;proto=http", None),
-            (None, "proto=\"unterminated", None),
-        ] {
-            let mut request = Request::builder()
-                .uri("/items")
-                .header("forwarded", forwarded);
-            if let Some(proto) = xfp {
-                request = request.header("x-forwarded-proto", proto);
-            }
-            let span = export_request_span(request.body(()).unwrap());
-            assert_eq!(
-                span_attr(&span, "url.scheme").as_deref(),
-                expected,
-                "{xfp:?}, {forwarded}"
-            );
+    #[rstest]
+    #[case::first_proxy(Some("HTTPS, http"), "proto=http", Some("https"))]
+    #[case::quoted(None, r#"proto="h\ttps""#, Some("https"))]
+    #[case::empty(Some(""), "proto=https", None)]
+    #[case::invalid_list(Some("https, http_2"), "proto=https", None)]
+    #[case::duplicate(None, "proto=https;proto=http", None)]
+    #[case::unterminated(None, "proto=\"unterminated", None)]
+    fn request_span_uses_validated_proxy_scheme(
+        #[case] xfp: Option<&str>,
+        #[case] forwarded: &str,
+        #[case] expected: Option<&str>,
+    ) {
+        let mut request = Request::builder()
+            .uri("/items")
+            .header("forwarded", forwarded);
+        if let Some(proto) = xfp {
+            request = request.header("x-forwarded-proto", proto);
         }
+        let span = export_request_span(request.body(()).unwrap());
+        assert_eq!(span_attr(&span, "url.scheme").as_deref(), expected);
     }
 
     #[test]
@@ -327,13 +305,10 @@ mod tests {
             .uri("/items")
             .header("x-request-id", "first")
             .header("x-request-id", "second")
-            .header(
-                "user-agent",
-                http::HeaderValue::from_bytes(&[0xff]).unwrap(),
-            )
+            .header("user-agent", HeaderValue::from_bytes(&[0xff]).unwrap())
             .header(
                 "x-forwarded-proto",
-                http::HeaderValue::from_bytes(&[0xff]).unwrap(),
+                HeaderValue::from_bytes(&[0xff]).unwrap(),
             )
             .header("forwarded", "proto=https")
             .body(())

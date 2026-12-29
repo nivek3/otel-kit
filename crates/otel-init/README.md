@@ -41,83 +41,80 @@ Supported values: `grpc`, `http/protobuf`, `http/json` (ASCII case-insensitive, 
 
 Default behavior: when no endpoint env vars are set, or endpoint env vars are empty, traces, metrics, and logs are local-only and do not attempt to connect to `localhost:4317`. When an endpoint is configured, protocol selection uses the signal-specific variable, then the global variable, then the SDK feature default. Invalid values fall through to the next source. With this crate's enabled features, the default is `http/json`; set `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` explicitly for a gRPC receiver.
 
-## Installation
+## Quick Start
 
-Add this to your `Cargo.toml`:
+For application logging, use `otel_logger::Logger::init` or
+`otel_logger::setup_tracing` for custom layers. Both handle cleanup if a
+later provider fails to initialize.
+
+### Provider setup
 
 ```toml
 [dependencies]
-otel-init = { version = "0.33", features = ["subscriber"] }
+otel-init = "0.34"
+anyhow = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
-## Quick Start
+Attach each provider to the guard before starting the next fallible step.
+If a later initializer returns an error, `?` drops the guard and shuts down
+the providers already attached. Waiting until all three initializers succeed
+can leave globally registered providers running after an error.
 
-### Basic Usage
-
-```rust
-use opentelemetry::KeyValue;
-use otel_init::{get_resource, init_tracer_provider, init_meter_provider, init_logger_provider, OtelGuard};
+```rust,no_run
+use otel_init::{
+    OtelGuard, get_resource, init_logger_provider, init_meter_provider, init_tracer_provider,
+    opentelemetry::KeyValue,
+};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // Create resource using SDK defaults and additional attributes
-    let resource = get_resource(&[
-        KeyValue::new("environment", "production"),
-        KeyValue::new("version", "1.0.0"),
-    ]);
+    let resource = get_resource(&[KeyValue::new("service.name", "my-service")]);
+    let _guard = OtelGuard::new(None, None, None)
+        .with_tracer_provider(init_tracer_provider(&resource)?)
+        .with_meter_provider(init_meter_provider(&resource)?)
+        .with_logger_provider(init_logger_provider(&resource)?);
 
-    // Initialize providers
-    let tracer_provider = init_tracer_provider(&resource)?;
-    let meter_provider = init_meter_provider(&resource)?;
-    let logger_provider = init_logger_provider(&resource)?;
-
-    // Create guard for automatic cleanup
-    let _guard = OtelGuard::new(Some(tracer_provider), Some(meter_provider), Some(logger_provider));
-
-    // Your application code here...
-    tracing::info!("Application started");
-
-    // Cleanup is handled automatically when the guard is dropped
+    // Run the application while _guard is in scope.
     Ok(())
 }
 ```
 
-### With Tracing Subscriber
+Omit the last call to skip OpenTelemetry logs. This example sets up providers
+only. It does not install a `tracing` subscriber. Shutdown does not restore
+previous global registrations.
 
-```rust
-use opentelemetry::KeyValue;
+### With a tracing subscriber
+
+Enable the `subscriber` feature on `otel-init` and add `tracing = "0.1"` and
+`tracing-subscriber = "0.3"` to the dependencies above. If subscriber
+installation fails, `init_tracing_subscriber` shuts down the supplied providers.
+
+If you already have SDK providers, move them into `init_tracing_subscriber` once.
+Until that call, you are responsible for cleanup if provider construction
+fails. Do not keep a second guard for the same providers. On success, keep
+the returned guard alive until application shutdown.
+
+```rust,no_run
+use otel_init::{
+    OtelGuard, init_env_filter, init_tracing_subscriber,
+    opentelemetry_sdk::{logs::SdkLoggerProvider, metrics::SdkMeterProvider, trace::SdkTracerProvider},
+};
 use tracing::Level;
-use otel_init::{get_resource, init_tracer_provider, init_meter_provider, init_logger_provider, init_tracing_subscriber, init_env_filter, OtelGuard};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    // Create resource
-    let service_name = "my-service";
-    let resource = get_resource(&[KeyValue::new("environment", "production")]);
-    
-    // Initialize providers
-    let tracer_provider = init_tracer_provider(&resource)?;
-    let meter_provider = init_meter_provider(&resource)?;
-    let logger_provider = init_logger_provider(&resource)?;
-
-    // Set up tracing subscriber
-    let env_filter = init_env_filter(&Level::INFO);
-    
-    // Create guard for cleanup (logger_provider is optional, pass None to disable OTel logs)
-    let _guard = init_tracing_subscriber(
-        service_name,
-        env_filter,
+fn install(
+    tracer: SdkTracerProvider,
+    meter: SdkMeterProvider,
+    logger: Option<SdkLoggerProvider>,
+) -> anyhow::Result<OtelGuard> {
+    init_tracing_subscriber(
+        "my-service",
+        init_env_filter(&Level::INFO),
         vec![Box::new(tracing_subscriber::fmt::layer())],
-        tracer_provider,
-        meter_provider,
-        Some(logger_provider),
-    )?;
-
-    // Your application code here...
-    tracing::info!("Application started with OpenTelemetry");
-
-    Ok(())
+        tracer,
+        meter,
+        logger,
+    )
 }
 ```
 

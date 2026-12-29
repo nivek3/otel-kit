@@ -1,12 +1,14 @@
 use std::{
     fs,
     path::PathBuf,
-    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use otel_logger::{FmtSpan, LogFormat, LogRollingRotation, Logger, LoggerFileAppender};
+use rstest::rstest;
 use tracing::Level;
+
+mod common;
 
 struct LogDir(PathBuf);
 
@@ -16,39 +18,45 @@ impl Drop for LogDir {
     }
 }
 
-#[test]
-fn outputs_share_format_filter_and_span_fields() {
-    // Source, format, ANSI, non-blocking, console enabled, file enabled, global level.
-    let cases = [
-        ("code", "compact", true, false, true, true, "info"),
-        ("code", "compact", false, true, true, true, "debug"),
-        ("code", "pretty", true, true, true, true, "info"),
-        ("code", "pretty", false, false, true, true, "debug"),
-        ("code", "json", true, true, true, true, "info"),
-        ("code", "json", false, false, true, true, "warn"),
-        ("code", "compact", false, true, false, true, "info"),
-        ("code", "json", false, false, true, false, "info"),
-        ("code", "json", false, true, false, false, "info"),
-        #[cfg(feature = "env")]
-        ("env", "pretty", false, false, true, true, "info"),
-        #[cfg(feature = "env")]
-        ("env_override", "json", false, true, true, true, "debug"),
-    ];
-    for (source, format, ansi, non_blocking, console_enabled, file_enabled, level) in cases {
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = LogDir(
-            std::env::temp_dir().join(format!("otel-logger-file-{}-{nonce}", std::process::id())),
-        );
-        fs::create_dir(&dir.0).unwrap();
-        let mut command = Command::new(std::env::current_exe().unwrap());
-        command.args(["--exact", "file_logging_child", "--nocapture"]);
-        // The configuration source also accepts lowercase and mixed-case keys.
-        command
-            .env_clear()
-            .env("OTEL_KIT_FILE_TEST_SOURCE", source)
+#[rstest]
+#[case::compact_ansi("code", "compact", true, false, true, true, "info")]
+#[case::compact_debug("code", "compact", false, true, true, true, "debug")]
+#[case::pretty_ansi("code", "pretty", true, true, true, true, "info")]
+#[case::pretty_debug("code", "pretty", false, false, true, true, "debug")]
+#[case::json_ansi("code", "json", true, true, true, true, "info")]
+#[case::json_warn("code", "json", false, false, true, true, "warn")]
+#[case::file_only("code", "compact", false, true, false, true, "info")]
+#[case::console_only("code", "json", false, false, true, false, "info")]
+#[case::no_output("code", "json", false, true, false, false, "info")]
+#[cfg_attr(
+    feature = "env",
+    case::env("env", "pretty", false, false, true, true, "info")
+)]
+#[cfg_attr(
+    feature = "env",
+    case::env_override("env_override", "json", false, true, true, true, "debug")
+)]
+fn outputs_share_format_filter_and_span_fields(
+    #[case] source: &str,
+    #[case] format: &str,
+    #[case] ansi: bool,
+    #[case] non_blocking: bool,
+    #[case] console_enabled: bool,
+    #[case] file_enabled: bool,
+    #[case] level: &str,
+) {
+    let nonce = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = LogDir(std::env::temp_dir().join(format!(
+        "otel-logger-file-{}-{nonce}-{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    )));
+    fs::create_dir(&dir.0).unwrap();
+    let console = common::run_child("file_logging_child", |cmd| {
+        cmd.env("OTEL_KIT_FILE_TEST_SOURCE", source)
             .env(
                 "LOG_FORMAT",
                 if source == "env_override" {
@@ -68,67 +76,64 @@ fn outputs_share_format_filter_and_span_fields() {
             .env("LOG_FILE_FILENAME_SUFFIX", "log")
             .env("LOG_FILE_ROTATION", "never")
             .env("LOG_FILE_NON_BLOCKING", non_blocking.to_string());
-        let output = command.output().unwrap();
-        assert!(output.status.success(), "{output:?}");
-        let console = String::from_utf8(output.stdout).unwrap();
-        let path = dir.0.join("output.log");
-        assert_eq!(path.exists(), file_enabled);
-        let file = if file_enabled {
-            fs::read_to_string(path).unwrap()
-        } else {
-            String::new()
-        };
-        let expected = [level == "debug", level != "warn", true];
-        for (marker, enabled) in ["file-probe-debug", "file-probe-info", "file-probe-warn"]
-            .into_iter()
-            .zip(expected)
-        {
-            assert_eq!(
-                console.contains(marker),
-                console_enabled && enabled,
-                "{console}"
-            );
-            assert_eq!(file.contains(marker), file_enabled && enabled, "{file}");
-        }
-        if !file_enabled {
-            continue;
-        }
-        if console_enabled {
-            assert!(
-                console.contains(&file),
-                "console and file must contain the same formatted bytes\nconsole: {console}\nfile: {file}"
-            );
-        }
-        assert_eq!(file.contains('\u{1b}'), ansi && format != "json", "{file}");
-        if format == "json" {
-            for line in file.lines() {
-                let event: serde_json::Value = serde_json::from_str(line).unwrap();
-                // SDK shutdown logs have no request span.
-                if event["target"] != "file_logging" {
-                    continue;
-                }
-                assert!(
-                    event["message"]
-                        .as_str()
-                        .unwrap()
-                        .starts_with("file-probe-"),
-                    "{file}"
-                );
-                if level != "warn" {
-                    assert_eq!(event["span"]["initial"], "initial-marker");
-                    assert_eq!(event["span"]["updated"], "updated-marker");
-                } else {
-                    assert!(
-                        event.get("span").is_none(),
-                        "globally filtered spans must stay absent"
-                    );
-                }
+    });
+    let path = dir.0.join("output.log");
+    assert_eq!(path.exists(), file_enabled);
+    let file = if file_enabled {
+        fs::read_to_string(path).unwrap()
+    } else {
+        String::new()
+    };
+    let expected = [level == "debug", level != "warn", true];
+    for (marker, enabled) in ["file-probe-debug", "file-probe-info", "file-probe-warn"]
+        .into_iter()
+        .zip(expected)
+    {
+        assert_eq!(
+            console.contains(marker),
+            console_enabled && enabled,
+            "{console}"
+        );
+        assert_eq!(file.contains(marker), file_enabled && enabled, "{file}");
+    }
+    if !file_enabled {
+        return;
+    }
+    if console_enabled {
+        assert!(
+            console.contains(&file),
+            "console and file must contain the same formatted bytes\nconsole: {console}\nfile: {file}"
+        );
+    }
+    assert_eq!(file.contains('\u{1b}'), ansi && format != "json", "{file}");
+    if format == "json" {
+        for line in file.lines() {
+            let event: serde_json::Value = serde_json::from_str(line).unwrap();
+            // SDK shutdown logs have no request span.
+            if event["target"] != "file_logging" {
+                continue;
             }
-        } else {
-            let events = expected.into_iter().filter(|enabled| *enabled).count();
-            assert_eq!(file.matches("initial-marker").count(), events, "{file}");
-            assert_eq!(file.matches("updated-marker").count(), events, "{file}");
+            assert!(
+                event["message"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("file-probe-"),
+                "{file}"
+            );
+            if level != "warn" {
+                assert_eq!(event["span"]["initial"], "initial-marker");
+                assert_eq!(event["span"]["updated"], "updated-marker");
+            } else {
+                assert!(
+                    event.get("span").is_none(),
+                    "globally filtered spans must stay absent"
+                );
+            }
         }
+    } else {
+        let events = expected.into_iter().filter(|enabled| *enabled).count();
+        assert_eq!(file.matches("initial-marker").count(), events, "{file}");
+        assert_eq!(file.matches("updated-marker").count(), events, "{file}");
     }
 }
 
@@ -178,4 +183,5 @@ async fn file_logging_child() {
         tracing::warn!("file-probe-warn");
     }
     guard.shutdown().unwrap();
+    common::child_done();
 }

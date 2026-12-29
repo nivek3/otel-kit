@@ -21,6 +21,7 @@ otel-http = { workspace = true, features = ["macros", "span"] }
 [dev-dependencies]
 http-body-util = { workspace = true }
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
+rstest = { workspace = true }
 tokio = { workspace = true }
 tower = { workspace = true }
 tracing-opentelemetry = { workspace = true }

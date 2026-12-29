@@ -169,6 +169,24 @@ Run the basic service with:
 cargo run -p axum-otel-demo
 ```
 
+## Testing
+
+CI runs unit and integration tests with [cargo-nextest](https://nexte.st/docs/installation/)
+and runs documentation examples separately. The same commands work locally.
+
+```sh
+cargo nextest run --profile ci --workspace --all-features --locked
+cargo test --workspace --doc --all-features --locked
+```
+
+The `ci` profile runs all tests even after a failure. Omit `--profile ci` to
+stop scheduling tests after the first failure. Both profiles flag a test as
+slow after 30 seconds and start terminating it after 60 seconds.
+
+Without Nextest, run `cargo test --workspace --all-features --locked`.
+Each `rstest` case can also be run individually. For example, to check that
+disabled logs skip exporter setup, run `cargo test -p otel-logger --test init logs_disabled`.
+
 ## 🔄 Migrating from `tracing-otel`
 
 The upcoming release splits `tracing-otel` into `otel-http` and `otel-logger`.

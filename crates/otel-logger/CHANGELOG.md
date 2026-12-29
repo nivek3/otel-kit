@@ -6,6 +6,12 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ## [Unreleased]
 
+### Tests
+
+- Check tracer shutdown after metric or log exporter setup fails and verify that disabled logs skip exporter setup.
+- Use `rstest` for configuration, output and shutdown cases and remove the `serial_test` development dependency.
+- Share child process isolation across initialization, file output and environment configuration tests.
+
 ### Changed
 
 - Match span event names directly while retaining both `FMT::` and `FmtSpan::` spellings.

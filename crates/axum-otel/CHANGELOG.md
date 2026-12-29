@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Tests
+
+- Report each failure class, event level and response body scenario separately with `rstest`.
+
 ### Added
 
 - Add `trace_layer()` and the `AxumOtelTraceLayer` type alias for a native Tower layer with INFO request spans, INFO response events, and ERROR failure events. Standalone callback defaults are unchanged.
