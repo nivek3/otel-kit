@@ -63,8 +63,8 @@ the complete mapping used by the repository.
 
 ## Axum middleware
 
-`axum-otel` supplies the request-span callbacks; it does not replace subscriber
-initialization:
+Use `axum_otel::trace_layer()` for request spans and initialize the subscriber
+separately with `otel-logger` or your existing setup.
 
 ```toml
 [dependencies]
@@ -73,7 +73,6 @@ otel-logger = "0.34"
 anyhow = "1"
 axum = "0.8"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
-tower-http = { version = "0.6", features = ["trace"] }
 ```
 
 Continue with [Axum request tracing](axum.md) for a complete layer setup.

@@ -6,7 +6,7 @@ their source in this book.
 ## Basic Axum service
 
 `examples/otel` initializes `Logger` from `LOG_*`, adds request ID middleware,
-and composes the three `axum-otel` callbacks.
+and uses `axum_otel::trace_layer()` for HTTP tracing.
 
 ```sh
 cargo run -p axum-otel-demo

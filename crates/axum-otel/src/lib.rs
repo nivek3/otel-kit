@@ -30,8 +30,6 @@
 //!     routing::get,
 //!     Router,
 //! };
-//! use axum_otel::{AxumOtelOnFailure, AxumOtelOnResponse, AxumOtelSpanCreator, Level};
-//! use tower_http::trace::TraceLayer;
 //!
 //! async fn handler() -> &'static str {
 //!     "Hello, world!"
@@ -40,13 +38,13 @@
 //! // Build our application with a route
 //! let app: Router<()> = Router::new()
 //!     .route("/", get(handler))
-//!     .layer(
-//!         TraceLayer::new_for_http()
-//!             .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO))
-//!             .on_response(AxumOtelOnResponse::new().level(Level::INFO))
-//!             .on_failure(AxumOtelOnFailure::new()),
-//!     );
+//!     .layer(axum_otel::trace_layer());
 //! ```
+//!
+//! [`trace_layer`] combines [`AxumOtelClassifier`] with the callbacks below.
+//! It records 5xx responses, service errors and response body read errors.
+//! Existing users of `TraceLayer::new_for_http()` can switch to [`trace_layer`]
+//! to include body errors and keep any custom callback overrides.
 //!
 //! ## Components
 //!
@@ -69,11 +67,15 @@
 //!
 //! See the [examples](https://github.com/nivek3/otel-kit/tree/main/examples) directory for complete examples.
 //!
+mod classifier;
+mod layer;
 mod make_span;
 mod on_failure;
 mod on_response;
 
 // Exports for the tower-http::trace::TraceLayer based middleware
+pub use classifier::AxumOtelClassifier;
+pub use layer::{AxumOtelTraceLayer, trace_layer};
 pub use make_span::AxumOtelSpanCreator;
 pub use on_failure::AxumOtelOnFailure;
 pub use on_response::AxumOtelOnResponse;

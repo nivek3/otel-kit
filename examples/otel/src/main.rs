@@ -1,13 +1,11 @@
 use anyhow::Result;
 use axum::extract::Query;
 use axum::{Router, routing::get};
-use axum_otel::{AxumOtelOnFailure, AxumOtelOnResponse, AxumOtelSpanCreator, Level};
 use otel_logger::Logger;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use tower::ServiceBuilder;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
-use tower_http::trace::TraceLayer;
 use tracing::info;
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -42,15 +40,10 @@ async fn main() -> Result<()> {
         .layer(
             ServiceBuilder::new()
                 .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
-                .layer(
-                    TraceLayer::new_for_http()
-                        .make_span_with(AxumOtelSpanCreator::new().level(Level::INFO))
-                        .on_response(AxumOtelOnResponse::new().level(Level::INFO))
-                        .on_failure(AxumOtelOnFailure::new().level(Level::ERROR)),
-                )
+                .layer(axum_otel::trace_layer())
                 .layer(PropagateRequestIdLayer::x_request_id()),
         )
-        .route("/health", get(health)); // without request id, the span will not be created
+        .route("/health", get(health)); // Registered outside the tracing and request ID layers.
 
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
     info!("Server is running on http://0.0.0.0:8080");

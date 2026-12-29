@@ -8,16 +8,16 @@ use tracing::Level;
 ///
 /// This component updates the span's `otel.status_code` and `otel.status_description`
 /// when a server status, service, or response-body error occurs, independently
-/// of the configured event level.
+/// of the configured event level. Use [`crate::trace_layer`] to classify body
+/// read errors. `TraceLayer::new_for_http()` finishes classification at the headers.
 ///
 /// # Example
 ///
 /// ```rust
 /// use axum_otel::{AxumOtelOnFailure, Level};
-/// use tower_http::trace::TraceLayer;
 ///
-/// let layer = TraceLayer::new_for_http()
-///     .on_failure(AxumOtelOnFailure::new().level(Level::INFO));
+/// let layer = axum_otel::trace_layer()
+///     .on_failure(AxumOtelOnFailure::new().level(Level::WARN));
 /// ```
 #[derive(Clone, Copy, Debug)]
 pub struct AxumOtelOnFailure {
