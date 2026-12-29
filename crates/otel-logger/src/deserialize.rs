@@ -77,7 +77,7 @@ where
             "FMT::CLOSE" | "FmtSpan::CLOSE" => result |= FmtSpan::CLOSE,
             "FMT::NONE" | "FmtSpan::NONE" => continue,
             "FMT::ACTIVE" | "FmtSpan::ACTIVE" => result |= FmtSpan::ACTIVE,
-            "FMT::FULL" | "FmtSpan::FULL" => return Ok(FmtSpan::FULL),
+            "FMT::FULL" | "FmtSpan::FULL" => result |= FmtSpan::FULL,
             _ => {
                 return Err(serde::de::Error::custom(format!(
                     "Invalid span events: '{part}'. Valid options: FMT::NEW, FMT::ENTER, FMT::EXIT, FMT::CLOSE, FMT::NONE, FMT::ACTIVE, FMT::FULL"

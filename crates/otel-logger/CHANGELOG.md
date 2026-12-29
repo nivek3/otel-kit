@@ -22,6 +22,7 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ### Fixed
 
+- Reject invalid or empty entries after `FMT::FULL` or `FmtSpan::FULL` in `span_events` and `LOG_SPAN_EVENTS`.
 - Isolate file configuration and output tests from inherited logging settings, including mixed-case keys.
 
 - Format console and file logs once and fan out through native writers, avoiding duplicate dynamic span fields from multiple formatting layers.

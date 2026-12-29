@@ -32,7 +32,7 @@ fn span_events_accept_both_prefixes(
 #[case(" \t\n ", FmtSpan::NONE)]
 #[case("FMT::NEW|FMT::CLOSE", FmtSpan::NEW | FmtSpan::CLOSE)]
 #[case(" FMT::NEW | FmtSpan::NONE | FmtSpan::CLOSE ", FmtSpan::NEW | FmtSpan::CLOSE)]
-#[case::stop_at_full("FmtSpan::FULL|BAD", FmtSpan::FULL)]
+#[case::full_with_other_events("FMT::NEW|FmtSpan::FULL|FMT::CLOSE", FmtSpan::FULL)]
 fn parse_span_events(#[case] input: &str, #[case] expected: FmtSpan) {
     assert_eq!(parse_events(input).unwrap(), expected);
 }
@@ -45,7 +45,9 @@ fn reject_invalid_span_events(
         "FMT::FMT::NEW",
         "FMT:: NEW",
         "FMT::NEW|",
-        "BAD|FMT::FULL"
+        "BAD|FMT::FULL",
+        "FMT::FULL|BAD",
+        "FmtSpan::FULL|"
     )]
     input: &str,
 ) {
