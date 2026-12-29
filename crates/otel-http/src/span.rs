@@ -165,6 +165,13 @@ mod tests {
             .expect("request should be valid");
         let request_span = export_request_span(request);
 
+        assert!(request_span.span_context.is_valid());
+        assert_eq!(request_span.parent_span_id, opentelemetry::SpanId::INVALID);
+        assert_eq!(
+            span_attr(&request_span, "trace_id"),
+            Some(request_span.span_context.trace_id().to_string())
+        );
+
         let expected = [
             ("http.request.method", "POST"),
             ("server.address", "example.com"),
