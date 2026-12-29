@@ -37,6 +37,36 @@ pub fn init_env_filter(level: &Level) -> EnvFilter {
 /// Returns an error if installation fails, including when a global subscriber
 /// already exists. The supplied providers are shut down on failure. Global
 /// registrations are not rolled back; installation is not transactional.
+///
+/// # Example
+///
+/// If you already have SDK providers, move them into this function once.
+/// Until that call, you are responsible for cleanup if provider construction
+/// fails. Do not keep a second guard for the same providers. On success, keep
+/// the returned guard alive until application shutdown.
+///
+/// ```rust,no_run
+/// use otel_init::{
+///     OtelGuard, init_env_filter, init_tracing_subscriber,
+///     opentelemetry_sdk::{logs::SdkLoggerProvider, metrics::SdkMeterProvider, trace::SdkTracerProvider},
+/// };
+/// use tracing::Level;
+///
+/// fn install(
+///     tracer: SdkTracerProvider,
+///     meter: SdkMeterProvider,
+///     logger: Option<SdkLoggerProvider>,
+/// ) -> anyhow::Result<OtelGuard> {
+///     init_tracing_subscriber(
+///         "my-service",
+///         init_env_filter(&Level::INFO),
+///         vec![Box::new(tracing_subscriber::fmt::layer())],
+///         tracer,
+///         meter,
+///         logger,
+///     )
+/// }
+/// ```
 pub fn init_tracing_subscriber(
     name: &str,
     env_filter: EnvFilter,

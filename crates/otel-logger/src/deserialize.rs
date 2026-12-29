@@ -144,40 +144,25 @@ pub mod default {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rstest::rstest;
     use serde::de::IntoDeserializer;
     type StrDeserializer<'a> = serde::de::value::StrDeserializer<'a, serde::de::value::Error>;
 
-    #[test]
-    fn test_parse_log_format() {
-        assert_eq!(
-            deserialize_log_format::<StrDeserializer>("compact".into_deserializer()).unwrap(),
-            LogFormat::Compact
-        );
-        assert_eq!(
-            deserialize_log_format::<StrDeserializer>("pretty".into_deserializer()).unwrap(),
-            LogFormat::Pretty
-        );
-        assert_eq!(
-            deserialize_log_format::<StrDeserializer>("json".into_deserializer()).unwrap(),
-            LogFormat::Json
-        );
+    #[rstest]
+    #[case::compact("compact", LogFormat::Compact)]
+    #[case::pretty("pretty", LogFormat::Pretty)]
+    #[case::json("json", LogFormat::Json)]
+    #[case::padded_uppercase(" COMPACT ", LogFormat::Compact)]
+    #[case::mixed_case("Pretty", LogFormat::Pretty)]
+    #[case::whitespace("\tJSON\n", LogFormat::Json)]
+    fn parse_log_format(#[case] input: &str, #[case] expected: LogFormat) {
+        let format = deserialize_log_format::<StrDeserializer>(input.into_deserializer()).unwrap();
+        assert_eq!(format, expected);
     }
 
-    #[test]
-    fn test_log_format_compatibility() {
-        for (input, expected) in [
-            (" COMPACT ", LogFormat::Compact),
-            ("Pretty", LogFormat::Pretty),
-            ("\tJSON\n", LogFormat::Json),
-        ] {
-            assert_eq!(
-                deserialize_log_format::<StrDeserializer>(input.into_deserializer()).unwrap(),
-                expected,
-            );
-        }
-        for input in ["", "invalid"] {
-            assert!(deserialize_log_format::<StrDeserializer>(input.into_deserializer()).is_err());
-        }
+    #[rstest]
+    fn reject_invalid_log_format(#[values("", "invalid")] input: &str) {
+        assert!(deserialize_log_format::<StrDeserializer>(input.into_deserializer()).is_err());
     }
 
     #[test]

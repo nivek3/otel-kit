@@ -17,8 +17,10 @@ use opentelemetry_sdk::{
     Resource,
     trace::{InMemorySpanExporter, RandomIdGenerator, Sampler, SdkTracerProvider},
 };
+use rstest::rstest;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
+use tower_http::{classify::ServerErrorsFailureClass, trace::OnFailure};
 use tracing::instrument;
 use tracing_subscriber::{Registry, layer::SubscriberExt};
 
@@ -96,55 +98,44 @@ fn unmatched_span_uses_only_the_method_as_its_name() {
     provider.shutdown().unwrap();
 }
 
-#[test]
-fn failure_status_does_not_depend_on_event_level() {
-    use tower_http::{classify::ServerErrorsFailureClass, trace::OnFailure};
-
-    for level in [Level::WARN, Level::INFO] {
-        for (failure, is_error) in [
-            (
-                ServerErrorsFailureClass::Error("body read failed".into()),
-                true,
-            ),
-            (
-                ServerErrorsFailureClass::StatusCode(StatusCode::INTERNAL_SERVER_ERROR),
-                true,
-            ),
-            (
-                ServerErrorsFailureClass::StatusCode(StatusCode::BAD_REQUEST),
-                false,
-            ),
-        ] {
-            let (exporter, provider) = test_provider();
-            let subscriber = Registry::default().with(
-                tracing_opentelemetry::OpenTelemetryLayer::new(provider.tracer("failure-test")),
-            );
-            let description = failure.to_string();
-            tracing::subscriber::with_default(subscriber, || {
-                let span = tracing::info_span!(
-                    "request",
-                    otel.status_code = tracing::field::Empty,
-                    otel.status_description = tracing::field::Empty,
-                );
-                let _entered = span.enter();
-                AxumOtelOnFailure::new().level(level).on_failure(
-                    failure,
-                    std::time::Duration::ZERO,
-                    &span,
-                );
-            });
-            provider.force_flush().unwrap();
-            let spans = exporter.get_finished_spans().unwrap();
-            assert_eq!(spans.len(), 1);
-            let expected = if is_error {
-                Status::error(description)
-            } else {
-                Status::Unset
-            };
-            assert_eq!(spans[0].status, expected, "event level: {level}");
-            provider.shutdown().unwrap();
-        }
-    }
+#[rstest]
+#[case::body_error(ServerErrorsFailureClass::Error("body read failed".into()), true)]
+#[case::server_error(
+    ServerErrorsFailureClass::StatusCode(StatusCode::INTERNAL_SERVER_ERROR),
+    true
+)]
+#[case::client_error(ServerErrorsFailureClass::StatusCode(StatusCode::BAD_REQUEST), false)]
+fn failure_status_does_not_depend_on_event_level(
+    #[values(Level::WARN, Level::INFO)] level: Level,
+    #[case] failure: ServerErrorsFailureClass,
+    #[case] is_error: bool,
+) {
+    let (exporter, provider) = test_provider();
+    let subscriber = Registry::default().with(tracing_opentelemetry::OpenTelemetryLayer::new(
+        provider.tracer("failure-test"),
+    ));
+    let description = failure.to_string();
+    tracing::subscriber::with_default(subscriber, || {
+        let span = tracing::info_span!(
+            "request",
+            otel.status_code = tracing::field::Empty,
+            otel.status_description = tracing::field::Empty,
+        );
+        let _entered = span.enter();
+        AxumOtelOnFailure::new()
+            .level(level)
+            .on_failure(failure, std::time::Duration::ZERO, &span);
+    });
+    provider.force_flush().unwrap();
+    let spans = exporter.get_finished_spans().unwrap();
+    assert_eq!(spans.len(), 1);
+    let expected = if is_error {
+        Status::error(description)
+    } else {
+        Status::Unset
+    };
+    assert_eq!(spans[0].status, expected, "event level: {level}");
+    provider.shutdown().unwrap();
 }
 
 #[tokio::test(flavor = "current_thread")]

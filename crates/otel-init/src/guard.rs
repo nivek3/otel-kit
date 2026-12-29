@@ -5,9 +5,20 @@ use opentelemetry_sdk::{
 };
 use tracing::warn;
 
-/// A guard that holds the tracer provider, meter provider, and logger provider and ensures proper cleanup.
+/// Owns shutdown for the providers attached to this guard.
 ///
-/// The guard has unique ownership of provider shutdown and cannot be cloned.
+/// Attach each provider as soon as it is built. If a later step returns early
+/// with `?`, the guard shuts down the providers it already holds. Keep the
+/// guard alive for as long as the application uses those providers.
+///
+/// Set each provider only once. Replacing one drops the previous handle
+/// without explicitly shutting it down. Other handles can keep it alive.
+///
+/// Dropping the guard attempts shutdown in tracer, meter, logger order and
+/// logs failures. Use [`Self::shutdown`] to receive errors. Neither path
+/// restores previous global registrations.
+///
+/// The guard cannot be cloned.
 ///
 /// ```compile_fail
 /// use otel_init::OtelGuard;
@@ -23,7 +34,8 @@ pub struct OtelGuard {
 }
 
 impl OtelGuard {
-    /// Create a new guard with the given providers
+    /// Take responsibility for shutting down the supplied providers.
+    /// Pass three `None` values to start with an empty guard.
     pub fn new(
         tracer_provider: Option<SdkTracerProvider>,
         meter_provider: Option<SdkMeterProvider>,
@@ -36,27 +48,25 @@ impl OtelGuard {
         }
     }
 
-    // Set the tracer provider
+    /// Transfer tracer shutdown to this guard. Call only if no tracer is attached.
     pub fn with_tracer_provider(mut self, tracer_provider: SdkTracerProvider) -> Self {
         self.tracer_provider = Some(tracer_provider);
         self
     }
 
-    // Set the meter provider
+    /// Transfer meter shutdown to this guard. Call only if no meter is attached.
     pub fn with_meter_provider(mut self, meter_provider: SdkMeterProvider) -> Self {
         self.meter_provider = Some(meter_provider);
         self
     }
 
-    // Set the logger provider
+    /// Transfer logger shutdown to this guard. Call only if no logger is attached.
     pub fn with_logger_provider(mut self, logger_provider: SdkLoggerProvider) -> Self {
         self.logger_provider = Some(logger_provider);
         self
     }
 
-    /// Manually shutdown all providers
-    ///
-    /// This method attempts to shut down all providers, even if some fail.
+    /// Attempt to shut down every attached provider and return any errors together.
     pub fn shutdown(mut self) -> Result<()> {
         let mut errors = Vec::new();
         self.shutdown_providers(|_, err| errors.push(err));
@@ -98,7 +108,39 @@ impl Drop for OtelGuard {
 
 #[cfg(test)]
 mod tests {
+    use anyhow::Context;
+    use rstest::rstest;
+
     use super::*;
+
+    #[rstest]
+    #[case::meter_fails(None, "meter failed")]
+    #[case::logger_fails(Some(SdkMeterProvider::builder().build()), "logger failed")]
+    fn failed_init_shuts_down_attached_providers(
+        #[case] meter: Option<SdkMeterProvider>,
+        #[case] expected: &str,
+    ) {
+        let tracer = SdkTracerProvider::builder().build();
+        let init = |logger: Result<SdkLoggerProvider>| -> Result<OtelGuard> {
+            Ok(OtelGuard::new(None, None, None)
+                .with_tracer_provider(tracer.clone())
+                .with_meter_provider(meter.clone().context("meter failed")?)
+                .with_logger_provider(logger?))
+        };
+
+        let error = init(Err(anyhow::anyhow!("logger failed"))).unwrap_err();
+        assert_eq!(error.to_string(), expected);
+        assert!(matches!(
+            tracer.shutdown(),
+            Err(OTelSdkError::AlreadyShutdown)
+        ));
+        if let Some(meter) = meter {
+            assert!(matches!(
+                meter.shutdown(),
+                Err(OTelSdkError::AlreadyShutdown)
+            ));
+        }
+    }
 
     fn closed_guard() -> OtelGuard {
         let tracer = SdkTracerProvider::builder().build();
@@ -134,15 +176,15 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn drop_shuts_down_each_live_provider() {
+    #[rstest]
+    fn drop_shuts_down_each_live_provider(#[values(true, false)] logs: bool) {
         let tracer = SdkTracerProvider::builder().build();
         let meter = SdkMeterProvider::builder().build();
-        let logger = SdkLoggerProvider::builder().build();
+        let logger = logs.then(|| SdkLoggerProvider::builder().build());
         drop(OtelGuard::new(
             Some(tracer.clone()),
             Some(meter.clone()),
-            Some(logger.clone()),
+            logger.clone(),
         ));
         assert!(matches!(
             tracer.shutdown(),
@@ -152,10 +194,12 @@ mod tests {
             meter.shutdown(),
             Err(OTelSdkError::AlreadyShutdown)
         ));
-        assert!(matches!(
-            logger.shutdown(),
-            Err(OTelSdkError::AlreadyShutdown)
-        ));
+        if let Some(logger) = logger {
+            assert!(matches!(
+                logger.shutdown(),
+                Err(OTelSdkError::AlreadyShutdown)
+            ));
+        }
     }
 
     #[cfg(feature = "subscriber")]

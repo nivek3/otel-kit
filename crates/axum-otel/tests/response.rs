@@ -16,6 +16,7 @@ use opentelemetry::{
     trace::{Status, TracerProvider},
 };
 use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider};
+use rstest::rstest;
 use tower::{ServiceBuilder, ServiceExt, service_fn};
 use tower_http::{classify::ServerErrorsFailureClass, trace::OnFailure};
 use tracing::{Span, subscriber::DefaultGuard};
@@ -106,8 +107,16 @@ async fn server_error_is_reported_before_the_body_and_only_once() {
     );
 }
 
+#[rstest]
+#[case::bad_request("/bad-request", true, false)]
+#[case::unread("/broken", false, false)]
+#[case::body_error("/broken", true, true)]
 #[tokio::test(flavor = "current_thread")]
-async fn filtered_failure_events_do_not_hide_body_errors_or_mark_unread_bodies() {
+async fn filtered_failure_events_do_not_hide_body_errors_or_mark_unread_bodies(
+    #[case] path: &str,
+    #[case] read_body: bool,
+    #[case] failed: bool,
+) {
     let (_provider, exporter, _guard) = capture_spans();
     let app = Router::new()
         .route("/bad-request", get(|| async { StatusCode::BAD_REQUEST }))
@@ -116,33 +125,25 @@ async fn filtered_failure_events_do_not_hide_body_errors_or_mark_unread_bodies()
             get(|| async { (StatusCode::BAD_REQUEST, broken_body()) }),
         )
         .route_layer(trace_layer().on_failure(AxumOtelOnFailure::new().level(Level::DEBUG)));
-    for (path, read_body, failed) in [
-        ("/bad-request", true, false),
-        ("/broken", false, false),
-        ("/broken", true, true),
-    ] {
-        let response = app
-            .clone()
-            .oneshot(Request::get(path).body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        if read_body {
-            assert_eq!(response.into_body().collect().await.is_err(), failed);
-        } else {
-            drop(response);
-        }
-        let spans = exporter.get_finished_spans().unwrap();
-        assert_eq!(spans.len(), 1);
-        let span = &spans[0];
-        if failed {
-            assert!(matches!(span.status, Status::Error { .. }));
-        } else {
-            assert_eq!(span.status, Status::Unset);
-        }
-        assert!(span.events.iter().all(|e| e.name != "response failed"));
-        exporter.reset();
+    let response = app
+        .oneshot(Request::get(path).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    if read_body {
+        assert_eq!(response.into_body().collect().await.is_err(), failed);
+    } else {
+        drop(response);
     }
+    let spans = exporter.get_finished_spans().unwrap();
+    assert_eq!(spans.len(), 1);
+    let span = &spans[0];
+    if failed {
+        assert!(matches!(span.status, Status::Error { .. }));
+    } else {
+        assert_eq!(span.status, Status::Unset);
+    }
+    assert!(span.events.iter().all(|e| e.name != "response failed"));
 }
 
 #[tokio::test(flavor = "current_thread")]

@@ -79,6 +79,7 @@ pub fn extract_host<T>(request: &Request<T>) -> Result<Option<&str>, Error> {
 mod tests {
     use super::*;
     use http::HeaderMap;
+    use rstest::rstest;
 
     #[test]
     fn test_extract_request_id_with_x_request_id() {
@@ -201,24 +202,25 @@ mod tests {
         );
     }
 
-    #[test]
-    fn url_scheme_preserves_source_order_and_normalizes_forwarding_values() {
-        for (uri, proto, expected) in [
-            ("https://example.com/items", "http", "https"),
-            ("/items", "http", "http"),
-            ("/items", "HTTPS, http", "https"),
-        ] {
-            let request = Request::builder()
-                .uri(uri)
-                .header(X_FORWARDED_PROTO, proto)
-                .header(FORWARDED, "for=192.0.2.60;proto=\"https\"")
-                .body(())
-                .unwrap();
-            assert_eq!(
-                extract_request_url_scheme(&request).unwrap().as_deref(),
-                Some(expected)
-            );
-        }
+    #[rstest]
+    #[case::absolute_uri("https://example.com/items", "http", "https")]
+    #[case::forwarded_proto("/items", "http", "http")]
+    #[case::first_proxy("/items", "HTTPS, http", "https")]
+    fn url_scheme_preserves_source_order_and_normalizes_forwarding_values(
+        #[case] uri: &str,
+        #[case] proto: &str,
+        #[case] expected: &str,
+    ) {
+        let request = Request::builder()
+            .uri(uri)
+            .header(X_FORWARDED_PROTO, proto)
+            .header(FORWARDED, "for=192.0.2.60;proto=\"https\"")
+            .body(())
+            .unwrap();
+        assert_eq!(
+            extract_request_url_scheme(&request).unwrap().as_deref(),
+            Some(expected)
+        );
     }
 
     #[test]

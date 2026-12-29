@@ -176,49 +176,40 @@ pub fn init_logger_provider(resource: &Resource) -> Result<SdkLoggerProvider> {
 
 #[cfg(test)]
 mod tests {
+    use rstest::rstest;
+
     use super::{
         OTEL_EXPORTER_OTLP_ENDPOINT as GLOBAL, OTEL_EXPORTER_OTLP_LOGS_ENDPOINT as LOGS,
         OTEL_EXPORTER_OTLP_METRICS_ENDPOINT as METRICS,
         OTEL_EXPORTER_OTLP_TRACES_ENDPOINT as TRACES, exporter_enabled_with,
     };
 
-    const SIGNALS: [&str; 3] = [TRACES, METRICS, LOGS];
-
-    #[test]
-    fn missing_and_blank_endpoints_disable_exporters() {
-        for signal in SIGNALS {
-            assert!(!exporter_enabled_with(signal, |_| None));
-            assert!(!exporter_enabled_with(signal, |key| {
-                Some(if key == GLOBAL { "  " } else { "" }.to_owned())
-            }));
-        }
+    #[rstest]
+    #[case::missing(None, None, false)]
+    #[case::blank(Some(""), Some("  "), false)]
+    #[case::global_only(None, Some("http://localhost:4317"), true)]
+    #[case::blank_signal(Some("  "), Some("http://localhost:4317"), true)]
+    fn endpoint_fallback(
+        #[values(TRACES, METRICS, LOGS)] signal: &str,
+        #[case] local: Option<&str>,
+        #[case] global: Option<&str>,
+        #[case] expected: bool,
+    ) {
+        let enabled = exporter_enabled_with(signal, |key| {
+            if key == GLOBAL { global } else { local }.map(str::to_owned)
+        });
+        assert_eq!(enabled, expected);
     }
 
-    #[test]
-    fn global_endpoint_enables_missing_or_blank_signals() {
-        for signal in SIGNALS {
-            for local in [None, Some("  ")] {
-                assert!(exporter_enabled_with(signal, |key| {
-                    if key == GLOBAL {
-                        Some("http://localhost:4317".to_owned())
-                    } else {
-                        local.map(str::to_owned)
-                    }
-                }));
-            }
-        }
-    }
-
-    #[test]
-    fn signal_endpoint_enables_only_its_own_exporter() {
-        for configured in SIGNALS {
-            for signal in SIGNALS {
-                let enabled = exporter_enabled_with(signal, |key| {
-                    (key == configured).then(|| "http://localhost:4318".to_owned())
-                });
-                assert_eq!(enabled, signal == configured);
-            }
-        }
+    #[rstest]
+    fn signal_endpoint_enables_only_its_own_exporter(
+        #[values(TRACES, METRICS, LOGS)] configured: &str,
+        #[values(TRACES, METRICS, LOGS)] signal: &str,
+    ) {
+        let enabled = exporter_enabled_with(signal, |key| {
+            (key == configured).then(|| "http://localhost:4318".to_owned())
+        });
+        assert_eq!(enabled, signal == configured);
     }
 
     #[test]
