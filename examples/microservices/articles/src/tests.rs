@@ -12,21 +12,12 @@ use opentelemetry_sdk::{
     trace::{InMemorySpanExporter, Sampler, SdkTracerProvider},
 };
 use reqwest::Client;
-use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
-use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
-use reqwest_tracing::TracingMiddleware;
 use tokio::net::TcpListener;
 use tracing::{Instrument as _, instrument::WithSubscriber as _};
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 use tracing_subscriber::layer::SubscriberExt as _;
 
-fn build_http_client(client: Client) -> ClientWithMiddleware {
-    let retry_policy = ExponentialBackoff::builder().build_with_max_retries(3);
-    ClientBuilder::new(client)
-        .with(TracingMiddleware::default())
-        .with(RetryTransientMiddleware::new_with_policy(retry_policy))
-        .build()
-}
+use super::build_http_client;
 
 #[tokio::test(flavor = "current_thread")]
 async fn propagation_is_omitted_without_context_or_when_disabled() {
