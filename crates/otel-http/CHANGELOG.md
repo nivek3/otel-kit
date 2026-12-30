@@ -14,6 +14,10 @@
 
 - Run URL scheme, authority and invalid Host header cases independently with `rstest`.
 
+### Breaking Changes
+
+- Remove `fields::extract_http_route`. Use `fields::extract_url_path` for the same URL path or obtain the route template from the router.
+
 ### Changed
 
 - Record optional HTTP fields in a single `on_record` call for enabled spans, even when all optional values are absent. Custom layers should visit values to check which fields are present because `Record::contains` can include fields with no value. Disabled spans skip extraction of these fields but still run the customization callback once.
