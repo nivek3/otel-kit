@@ -1,4 +1,4 @@
-use std::{pin::Pin, sync::Arc, time::Duration};
+use std::{net::SocketAddr, pin::Pin, sync::Arc, time::Duration};
 
 use anyhow::Result;
 use axum::{
@@ -168,7 +168,11 @@ async fn main() -> Result<()> {
 
     let listener = TcpListener::bind("0.0.0.0:8082").await?;
     tracing::info!("Articles service listening on 0.0.0.0:8082");
-    axum::serve(listener, app.into_make_service()).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }

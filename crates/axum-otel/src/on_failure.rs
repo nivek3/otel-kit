@@ -82,7 +82,7 @@ impl OnFailure<ServerErrorsFailureClass> for AxumOtelOnFailure {
         dyn_event!(
             self.level,
             classification = %failure_classification,
-            latency = %latency.as_millis(),
+            latency = i64::try_from(latency.as_millis()).unwrap_or(i64::MAX),
             "response failed"
         );
     }

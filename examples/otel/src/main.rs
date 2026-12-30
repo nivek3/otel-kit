@@ -1,3 +1,5 @@
+use std::net::SocketAddr;
+
 use anyhow::Result;
 use axum::extract::Query;
 use axum::{Router, routing::get};
@@ -20,7 +22,6 @@ async fn hello(_q: Query<HelloQuery>) -> &'static str {
     "Hello world!"
 }
 
-#[tracing::instrument]
 async fn health() -> &'static str {
     "OK"
 }
@@ -44,7 +45,11 @@ async fn main() -> Result<()> {
 
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
     info!("Server is running on http://0.0.0.0:8080");
-    axum::serve(listener, app.into_make_service()).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }

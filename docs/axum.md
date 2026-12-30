@@ -48,8 +48,14 @@ it records. Enable the request span level in your subscriber filter.
 
 ## Failure handling
 
-`AxumOtelOnResponse` records the integer HTTP status and emits the response
-event when the response headers are available. The body may still fail.
+When headers are available, `AxumOtelOnResponse` records the same integer status
+code as `status` on the `response` event and `http.response.status_code` on the
+request span. The body may still fail.
+
+Both `response` and `response failed` report `latency` in whole milliseconds.
+Durations below one millisecond appear as `0`.
+For responses and service errors, Tower measures from the start of the request.
+For body errors after a frame, Tower measures from the previous frame.
 
 | Outcome | HTTP status on the span | OpenTelemetry status |
 | --- | --- | --- |

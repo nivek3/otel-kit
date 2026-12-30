@@ -6,6 +6,23 @@ All notable changes to this project will be documented in this file.
 
 ## [0.34.2]
 
+### Added
+
+- Add `trace_layer()` and the `AxumOtelTraceLayer` type alias for a native Tower layer with INFO request spans, INFO response events, and ERROR failure events. Standalone callback defaults are unchanged.
+- Add `AxumOtelClassifier` to report 5xx responses immediately and classify body read errors on other responses without changing the HTTP status. Switch from `TraceLayer::new_for_http()` to `trace_layer()` to enable this behavior.
+
+### Changed
+
+- Update log queries to read `status` on `response` and `latency` on both `response` and `response failed` as integers instead of strings. Latency stays in whole milliseconds. The span attribute `http.response.status_code` remains an integer.
+- Record failure fields in one batch before emitting `response failed`. For 5xx responses, use the status code string in `error.type` and omit the redundant span description. Service and body read errors use `_OTHER` and retain the original message without Tower's `Error: ` prefix. The event's `classification` is unchanged.
+- Record Axum span fields in one batch and skip route lookup and name formatting for disabled spans. Custom layers receive fewer `on_record` calls. An absent route or peer can appear in `Record::contains` without producing a visited value.
+- Borrow the HTTP method when naming a request span without a matched route, avoiding a temporary string.
+
+### Fixed
+
+- Mark service and response-body failures as OpenTelemetry errors even when failure events use WARN or INFO.
+- Stop marking every response span as `OK`, allowing failure callbacks to record OpenTelemetry errors while successful spans retain an unset status.
+
 ### Documentation
 
 - Explain W3C propagator registration and show how incoming trace context and Axum route templates shape server spans. Add a local propagation check and explain outbound client instrumentation and optional response headers.
@@ -14,24 +31,7 @@ All notable changes to this project will be documented in this file.
 ### Tests
 
 - Report each failure class, event level and response body scenario separately with `rstest`.
-
-### Added
-
-- Add `trace_layer()` and the `AxumOtelTraceLayer` type alias for a native Tower layer with INFO request spans, INFO response events, and ERROR failure events. Standalone callback defaults are unchanged.
-- Add `AxumOtelClassifier` to report 5xx responses immediately and classify body read errors on other responses without changing the HTTP status. Switch from `TraceLayer::new_for_http()` to `trace_layer()` to enable this behavior.
-
-### Changed
-
-- Record failure fields in one batch before emitting `response failed`. For 5xx responses, use the status code string in `error.type` and omit the redundant span description. Service and body read errors use `_OTHER` and retain the original message without Tower's `Error: ` prefix. The event's `classification` is unchanged.
-- Record Axum span fields in one batch and skip route lookup and name formatting for disabled spans. Custom layers receive fewer `on_record` calls. An absent route or peer can appear in `Record::contains` without producing a visited value.
-- Borrow the HTTP method when naming a request span without a matched route, avoiding a temporary string.
-
-### Fixed
-
 - Keep integration tests independent of process-wide sampling and span attribute limits.
-
-- Mark service and response-body failures as OpenTelemetry errors even when failure events use WARN or INFO.
-- Stop marking every response span as `OK`, allowing failure callbacks to record OpenTelemetry errors while successful spans retain an unset status.
 
 ## [0.34.1]
 

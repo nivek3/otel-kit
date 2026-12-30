@@ -5,6 +5,11 @@
 This patch removes public APIs in `otel-http` and `otel-logger`.
 Projects using `"0.34"` can pick up these changes when updating their lockfile.
 
+### HTTP helpers
+
+Replace `extract_http_route` with `extract_url_path` for the concrete path.
+For a [route template](#http-paths-and-route-templates), use the router's match information.
+
 | Previous `otel_http::fields` helper | Replacement |
 | --- | --- |
 | `extract_request_id` | `extract_request_request_id` |
@@ -12,15 +17,22 @@ Projects using `"0.34"` can pick up these changes when updating their lockfile.
 | `extract_field_from_headers` | `extract_single_header_text` |
 | `extract_url_scheme` | `extract_request_url_scheme` |
 
-The replacements, `extract_host` and `extract_user_agent` return a `Result`.
+The four replacements in the table, `extract_host` and `extract_user_agent` return a `Result`.
 Use `extract_host(req)?` to propagate errors or `extract_host(req).ok().flatten()`
 to omit invalid values. `extract_request_url_scheme` now returns an owned
 `String` when a scheme is present.
 
+### Logging and event fields
+
 Configure format, level and ANSI on `Logger`. Remove the corresponding
 `LoggerFileAppender` fields, calls to `merge_with_logger` and `format_or_default`,
 and the `LOG_FILE_FORMAT`, `LOG_FILE_LEVEL` and `LOG_FILE_ANSI` settings.
-Check [file retention](#file-retention) before upgrading.
+Set `LOG_FILE_MAX_LOG_FILES=5` to keep the previous [file retention](#file-retention)
+limit. The new default is unlimited.
+
+Update [Axum event queries](#axum-event-fields) to read `status` and `latency`
+as integers. To restore span creation and close logs, set
+`LOG_SPAN_EVENTS='FMT::NEW|FMT::CLOSE'`.
 
 ## Splitting `tracing-otel`
 
@@ -95,6 +107,26 @@ that helper and changed the default to `0` (unlimited).
 
 To keep five files including the current one across upgrades, set
 `LOG_FILE_MAX_LOG_FILES=5` or set the appender's `max_log_files` field to `5`.
+
+## HTTP paths and route templates
+
+Replace `otel_http::fields::extract_http_route` with `extract_url_path` from
+the same module to keep the original behavior. For `/users/42?view=short`,
+the result is `/users/42`. For the `http.route` template, use the router's
+match information. `axum-otel` already reads `/users/{id}` from `MatchedPath`.
+
+## Axum event fields
+
+Update log queries and span event filters that compare `status` or `latency`
+against strings. The field names stay the same.
+
+| Event | Previous JSON | New JSON |
+| --- | --- | --- |
+| `response` | `"status": "200"` | `"status": 200` |
+| `response` and `response failed` | `"latency": "12"` | `"latency": 12` |
+
+The request span still records `http.response.status_code` as an integer.
+Latency remains in whole milliseconds.
 
 ## Native SDK resource configuration
 

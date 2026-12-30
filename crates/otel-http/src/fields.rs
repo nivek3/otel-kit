@@ -12,11 +12,6 @@ pub fn extract_http_method<T>(request: &Request<T>) -> &str {
     request.method().as_str()
 }
 
-/// Extract the http route from the request
-pub fn extract_http_route<T>(request: &Request<T>) -> &str {
-    request.uri().path()
-}
-
 /// Extract the http version from the request
 pub fn extract_http_version<T>(request: &Request<T>) -> http::Version {
     request.version()
@@ -55,7 +50,8 @@ pub fn extract_http_target<T>(request: &Request<T>) -> Option<&str> {
     request.uri().path_and_query().map(|s| s.as_str())
 }
 
-/// Extract the URL path from the request.
+/// Extract the URL path without the query string, preserving concrete path values.
+/// For the matched route template, use the router's match information.
 pub fn extract_url_path<T>(request: &Request<T>) -> &str {
     request.uri().path()
 }
