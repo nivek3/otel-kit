@@ -74,6 +74,13 @@ that helper and changed the default to `0` (unlimited).
 To keep five files including the current one across upgrades, set
 `LOG_FILE_MAX_LOG_FILES=5` or set the appender's `max_log_files` field to `5`.
 
+## HTTP paths and route templates
+
+Replace `otel_http::fields::extract_http_route` with `extract_url_path` from
+the same module to keep the original behavior. For `/users/42?view=short`,
+the result is `/users/42`. For the `http.route` template, use the router's
+match information. `axum-otel` already reads `/users/{id}` from `MatchedPath`.
+
 ## Axum event fields
 
 Update log queries and span event filters that compare `status` or `latency`

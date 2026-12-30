@@ -8,6 +8,10 @@ environment and loads a local `.env` if present. OTLP export is optional.
 | [Single Axum service](otel/README.md) | Send a request to `/hello` and inspect the request ID and trace ID. |
 | [Articles and Users](microservices/README.md) | Follow one trace across a `reqwest` call between two services. |
 
+All three examples record the socket peer's IP in `client.address`. Behind a
+proxy, this can be the proxy's address. The demo and Users serve `/health`
+without creating a span or adding a request ID.
+
 ## Span lifecycle logs
 
 The examples in this checkout omit span creation and closure messages by

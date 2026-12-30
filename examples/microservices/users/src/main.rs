@@ -1,3 +1,5 @@
+use std::{net::SocketAddr, sync::Arc};
+
 use anyhow::Result;
 use axum::{
     Json, Router,
@@ -5,7 +7,6 @@ use axum::{
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower::ServiceBuilder;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
@@ -34,7 +35,6 @@ async fn get_users(State(state): State<AppState>) -> Json<Vec<User>> {
     Json(users.clone())
 }
 
-#[tracing::instrument]
 async fn health() -> &'static str {
     "OK"
 }
@@ -92,7 +92,11 @@ async fn main() -> Result<()> {
 
     let listener = TcpListener::bind("0.0.0.0:8081").await?;
     tracing::info!("Users service listening on 0.0.0.0:8081");
-    axum::serve(listener, app.into_make_service()).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }
