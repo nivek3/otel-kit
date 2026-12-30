@@ -63,10 +63,10 @@ fn invalid_span_event_lists_valid_options() {
 }
 
 #[rstest]
-#[case::default(r#"{"file_appender":{"enable":true}}"#, 5)]
+#[case::default(r#"{"file_appender":{"enable":true}}"#, 0)]
 #[case::unlimited(r#"{"file_appender":{"enable":true,"max_log_files":0}}"#, 0)]
 #[case::one_file(r#"{"file_appender":{"enable":true,"max_log_files":1}}"#, 1)]
-fn file_retention_defaults_only_when_omitted(#[case] input: &str, #[case] expected: usize) {
+fn file_retention_limit(#[case] input: &str, #[case] expected: usize) {
     let logger: Logger = serde_json::from_str(input).unwrap();
     let file = logger.file_appender.unwrap();
     assert!(file.enable);
@@ -85,6 +85,7 @@ fn file_appender_defaults_match_deserialization() {
     assert_eq!(file.filename_prefix, parsed.filename_prefix);
     assert_eq!(file.filename_suffix, parsed.filename_suffix);
     assert_eq!(file.max_log_files, parsed.max_log_files);
+    assert_eq!(file.max_log_files, super::default::max_log_files());
 }
 
 #[test]
@@ -93,19 +94,23 @@ fn logger_builder() {
     assert!(logger.console_enabled);
     assert!(!logger.otel_logs_enabled);
 
+    let file = LoggerFileAppender {
+        enable: true,
+        ..Default::default()
+    }
+    .with_max_log_files(5);
     let logger = logger
         .with_console_enabled(false)
         .with_otel_logs_enabled(true)
-        .with_file_appender(Some(LoggerFileAppender {
-            enable: true,
-            ..Default::default()
-        }))
+        .with_file_appender(Some(file))
         .with_level(Level::DEBUG)
         .with_attributes(vec![KeyValue::new("test", "value")]);
 
     assert!(!logger.console_enabled);
     assert!(logger.otel_logs_enabled);
-    assert!(logger.file_appender.as_ref().unwrap().enable);
+    let file = logger.file_appender.as_ref().unwrap();
+    assert!(file.enable);
+    assert_eq!(file.max_log_files, 5);
     assert_eq!(logger.service_name, "test-service");
     assert_eq!(logger.level, Level::DEBUG);
     assert_eq!(logger.attributes, [KeyValue::new("test", "value")]);

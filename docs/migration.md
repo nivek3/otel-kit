@@ -65,8 +65,15 @@ The crate-name default changes from `tracing_otel` to `otel_logger` for
 `Logger::default()` and deserialization without a service name. This affects the
 instrumentation scope, not resource `service.name`. For a stable scope, set it
 with `Logger::new(...)`, `with_service_name(...)`, or `LOG_SERVICE_NAME` when
-using environment configuration. Other Logger defaults, HTTP span attributes,
-and callback order are unchanged by the split.
+using environment configuration. HTTP span attributes and callback order are
+unchanged by the split.
+
+### File retention
+
+When file output is enabled, omitting `max_log_files` now keeps all rotated
+files. To retain the previous limit of five files including the current file,
+use `LoggerFileAppender::with_max_log_files(5)`, set `max_log_files` to `5` in
+the file appender configuration, or set `LOG_FILE_MAX_LOG_FILES=5`.
 
 ## Native SDK resource configuration
 
