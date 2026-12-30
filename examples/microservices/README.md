@@ -93,9 +93,12 @@ curl -X POST http://localhost:8082/articles \
 curl http://localhost:8082/articles/author/1
 ```
 
-Articles returns `404` only when Users reports that the author does not exist.
-Other upstream failures return `502` after any retries. If Articles cannot build
-the request (for example, due to an invalid `USERS_SERVICE_URL`), it returns `500`.
+Articles gives the author lookup 10 seconds in total, including up to three
+retries and the waits between attempts. If that time runs out, Articles returns
+`504`. A missing author returns `404`. Other upstream failures, including a
+`504` from Users, return `502` if retries finish within the time limit.
+If Articles cannot build the request (for example, due to an invalid
+`USERS_SERVICE_URL`), it returns `500`.
 
 ### Test demo service
 ```bash

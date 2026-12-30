@@ -1,23 +1,64 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::{Router, http::StatusCode, routing::get};
 use http::HeaderMap;
 use opentelemetry::{
     global,
-    trace::{SpanKind, TraceContextExt as _, TracerProvider as _},
+    trace::{SpanKind, Status, TraceContextExt as _, TracerProvider as _},
 };
 use opentelemetry_http::HeaderExtractor;
 use opentelemetry_sdk::{
     propagation::TraceContextPropagator,
-    trace::{InMemorySpanExporter, Sampler, SdkTracerProvider},
+    trace::{InMemorySpanExporter, Sampler, SdkTracerProvider, SpanData},
 };
 use reqwest::Client;
-use tokio::net::TcpListener;
+use tokio::{
+    net::TcpListener,
+    time::{Instant, timeout},
+};
 use tracing::{Instrument as _, instrument::WithSubscriber as _};
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 use tracing_subscriber::layer::SubscriberExt as _;
 
 use super::{build_http_client, ensure_author_exists};
+
+fn only_client_span(spans: &[SpanData]) -> &SpanData {
+    let mut clients = spans.iter().filter(|s| s.span_kind == SpanKind::Client);
+    let client = clients.next().expect("missing client span");
+    assert!(clients.next().is_none(), "unexpected extra client span");
+    client
+}
+
+#[tokio::test(start_paused = true)]
+async fn author_lookup_timeout_marks_the_client_span_as_failed() {
+    // Keep the port open without sending a response.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let client = build_http_client(Client::builder().no_proxy().build().unwrap());
+    let exporter = InMemorySpanExporter::default();
+    let provider = SdkTracerProvider::builder()
+        .with_simple_exporter(exporter.clone())
+        .build();
+    let subscriber = tracing_subscriber::registry()
+        .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("timeout-test")));
+
+    let lookup = ensure_author_exists(&client, &url, 1).with_subscriber(subscriber);
+    let start = Instant::now();
+    let result = timeout(Duration::from_secs(11), lookup)
+        .await
+        .expect("author lookup exceeded its deadline");
+    assert_eq!(start.elapsed().as_secs(), 10);
+    assert_eq!(result.unwrap_err().0, StatusCode::GATEWAY_TIMEOUT);
+
+    let spans = exporter.get_finished_spans().unwrap();
+    assert!(matches!(
+        only_client_span(&spans).status,
+        Status::Error { .. }
+    ));
+}
 
 #[tokio::test]
 async fn author_lookup_distinguishes_missing_users_from_failures() {
@@ -27,7 +68,8 @@ async fn author_lookup_distinguishes_missing_users_from_failures() {
         .route(
             "/users/3",
             get(|| async { StatusCode::SERVICE_UNAVAILABLE }),
-        );
+        )
+        .route("/users/4", get(|| async { StatusCode::GATEWAY_TIMEOUT }));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -41,6 +83,7 @@ async fn author_lookup_distinguishes_missing_users_from_failures() {
     let unavailable = Err((StatusCode::BAD_GATEWAY, "Failed to verify author".into()));
     assert_eq!(lookup(2).await, unavailable);
     assert_eq!(lookup(3).await, unavailable);
+    assert_eq!(lookup(4).await, unavailable);
     assert_eq!(
         ensure_author_exists(&client, "bad-url", 1).await,
         Err((
@@ -200,12 +243,7 @@ async fn assert_client_context_is_propagated_across_retries(sampled: bool) {
         let parent = spans.iter().find(|s| s.name == "articles-request").unwrap();
         assert_eq!(parent.span_context, parent_span_context);
         assert_eq!(parent.parent_span_id.to_string(), "00f067aa0ba902b7");
-        let clients: Vec<_> = spans
-            .iter()
-            .filter(|s| s.span_kind == SpanKind::Client)
-            .collect();
-        assert_eq!(clients.len(), 1);
-        let client = clients[0];
+        let client = only_client_span(&spans);
         assert_eq!(client.parent_span_id, parent_span_context.span_id());
         assert_eq!(
             client.span_context.trace_id(),
