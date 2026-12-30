@@ -4,14 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Documentation
-
-- Explain W3C propagator registration and show how incoming trace context and Axum route templates shape server spans. Add a local propagation check and explain outbound client instrumentation and optional response headers.
-- Document compatible OpenTelemetry versions and how to check for duplicate dependencies when incoming trace context is lost.
-
-### Tests
-
-- Report each failure class, event level and response body scenario separately with `rstest`.
+## [0.34.2]
 
 ### Added
 
@@ -20,17 +13,25 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- The `response` event now records `status` as an integer. Both `response` and `response failed` record `latency` as integer milliseconds. The field names are unchanged.
+- Update log queries to read `status` on `response` and `latency` on both `response` and `response failed` as integers instead of strings. Latency stays in whole milliseconds. The span attribute `http.response.status_code` remains an integer.
 - Record failure fields in one batch before emitting `response failed`. For 5xx responses, use the status code string in `error.type` and omit the redundant span description. Service and body read errors use `_OTHER` and retain the original message without Tower's `Error: ` prefix. The event's `classification` is unchanged.
 - Record Axum span fields in one batch and skip route lookup and name formatting for disabled spans. Custom layers receive fewer `on_record` calls. An absent route or peer can appear in `Record::contains` without producing a visited value.
 - Borrow the HTTP method when naming a request span without a matched route, avoiding a temporary string.
 
 ### Fixed
 
-- Keep integration tests independent of process-wide sampling and span attribute limits.
-
 - Mark service and response-body failures as OpenTelemetry errors even when failure events use WARN or INFO.
 - Stop marking every response span as `OK`, allowing failure callbacks to record OpenTelemetry errors while successful spans retain an unset status.
+
+### Documentation
+
+- Explain W3C propagator registration and show how incoming trace context and Axum route templates shape server spans. Add a local propagation check and explain outbound client instrumentation and optional response headers.
+- Document compatible OpenTelemetry versions and how to check for duplicate dependencies when incoming trace context is lost.
+
+### Tests
+
+- Report each failure class, event level and response body scenario separately with `rstest`.
+- Keep integration tests independent of process-wide sampling and span attribute limits.
 
 ## [0.34.1]
 

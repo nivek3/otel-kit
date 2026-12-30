@@ -1,5 +1,39 @@
 # Migration guide
 
+## Upgrading to 0.34.2
+
+This patch removes public APIs in `otel-http` and `otel-logger`.
+Projects using `"0.34"` can pick up these changes when updating their lockfile.
+
+### HTTP helpers
+
+Replace `extract_http_route` with `extract_url_path` for the concrete path.
+For a [route template](#http-paths-and-route-templates), use the router's match information.
+
+| Previous `otel_http::fields` helper | Replacement |
+| --- | --- |
+| `extract_request_id` | `extract_request_request_id` |
+| `extract_request_id_from_headers` | `extract_header_request_id` |
+| `extract_field_from_headers` | `extract_single_header_text` |
+| `extract_url_scheme` | `extract_request_url_scheme` |
+
+The four replacements in the table, `extract_host` and `extract_user_agent` return a `Result`.
+Use `extract_host(req)?` to propagate errors or `extract_host(req).ok().flatten()`
+to omit invalid values. `extract_request_url_scheme` now returns an owned
+`String` when a scheme is present.
+
+### Logging and event fields
+
+Configure format, level and ANSI on `Logger`. Remove the corresponding
+`LoggerFileAppender` fields, calls to `merge_with_logger` and `format_or_default`,
+and the `LOG_FILE_FORMAT`, `LOG_FILE_LEVEL` and `LOG_FILE_ANSI` settings.
+Set `LOG_FILE_MAX_LOG_FILES=5` to keep the previous [file retention](#file-retention)
+limit. The new default is unlimited.
+
+Update [Axum event queries](#axum-event-fields) to read `status` and `latency`
+as integers. To restore span creation and close logs, set
+`LOG_SPAN_EVENTS='FMT::NEW|FMT::CLOSE'`.
+
 ## Splitting `tracing-otel`
 
 The 0.34 series split `tracing-otel` into `otel-http` and `otel-logger`.

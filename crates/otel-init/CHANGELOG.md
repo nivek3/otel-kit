@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.34.2]
+
+### Changed
+
+- Append the metrics, tracing, and optional log layers directly to the supplied layer list, preserving their order.
+- Share provider shutdown order between explicit cleanup and dropping the guard.
+
+### Fixed
+
+- Return subscriber installation errors instead of panicking, and shut down the supplied providers if installation fails.
+- Install the global trace-context propagator only after tracer provider construction succeeds.
+
 ### Documentation
 
 - Explain automatic and manual W3C Trace Context registration. Include subscriber APIs on docs.rs.
@@ -13,18 +25,7 @@ All notable changes to this project will be documented in this file.
 
 - Cover guard cleanup when meter or logger initialization fails and when no logger is attached.
 - Report endpoint selection and guard cleanup cases separately with `rstest`.
-
-### Changed
-
-- Append the metrics, tracing, and optional log layers directly to the supplied layer list, preserving their order.
-- Share provider shutdown order between explicit cleanup and dropping the guard.
-
-### Fixed
-
 - Isolate endpoint selection tests from process-wide environment variables.
-
-- Return subscriber installation errors instead of panicking, and shut down the supplied providers if installation fails.
-- Install the global trace-context propagator only after tracer provider construction succeeds.
 
 ## [0.34.1]
 
