@@ -74,6 +74,19 @@ that helper and changed the default to `0` (unlimited).
 To keep five files including the current one across upgrades, set
 `LOG_FILE_MAX_LOG_FILES=5` or set the appender's `max_log_files` field to `5`.
 
+## Axum event fields
+
+Update log queries and span event filters that compare `status` or `latency`
+against strings. The field names stay the same.
+
+| Event | Previous JSON | New JSON |
+| --- | --- | --- |
+| `response` | `"status": "200"` | `"status": 200` |
+| `response` and `response failed` | `"latency": "12"` | `"latency": 12` |
+
+The request span still records `http.response.status_code` as an integer.
+Latency remains in whole milliseconds.
+
 ## Native SDK resource configuration
 
 Replace `get_resource("my-service", attributes)` with `get_resource(attributes)`.
