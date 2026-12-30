@@ -93,6 +93,10 @@ curl -X POST http://localhost:8082/articles \
 curl http://localhost:8082/articles/author/1
 ```
 
+Articles returns `404` only when Users reports that the author does not exist.
+Other upstream failures return `502` after any retries. If Articles cannot build
+the request (for example, due to an invalid `USERS_SERVICE_URL`), it returns `500`.
+
 ### Test demo service
 ```bash
 curl http://localhost:8080/hello
