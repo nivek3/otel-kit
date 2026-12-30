@@ -82,7 +82,7 @@ impl OnFailure<ServerErrorsFailureClass> for AxumOtelOnFailure {
         dyn_event!(
             self.level,
             classification = %failure_classification,
-            latency = %latency.as_millis(),
+            latency = latency.as_nanos() as f64 / 1_000_000.0,
             "response failed"
         );
     }

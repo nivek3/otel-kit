@@ -2,6 +2,20 @@
 
 ## Upgrading to 0.34.2
 
+### Axum event fields
+
+Update log queries and span event filters that use the old fields.
+
+| Event | Previous JSON | New JSON |
+| --- | --- | --- |
+| `response` | `"status": "200"` | `"http.response.status_code": 200` |
+| `response` and `response failed` | `"latency": "0"` | `"latency": 0.875` |
+
+The dots are part of the JSON key. The span's HTTP status attribute is unchanged.
+Latency remains in milliseconds.
+
+### HTTP helpers and logger configuration
+
 This patch removes public APIs in `otel-http` and `otel-logger`.
 Projects using `"0.34"` can pick up these changes when updating their lockfile.
 
