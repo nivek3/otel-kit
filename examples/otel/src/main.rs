@@ -1,7 +1,6 @@
 use anyhow::Result;
 use axum::extract::Query;
 use axum::{Router, routing::get};
-use otel_logger::Logger;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use tower::ServiceBuilder;
@@ -30,9 +29,7 @@ async fn health() -> &'static str {
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
 
-    let mut logger = Logger::from_env(Some("LOG"))?;
-    logger = logger.with_ansi(true);
-    let _guard = logger.init()?;
+    let _guard = otel_logger::init_logging_from_env(None)?;
 
     // Setup Axum router and server
     let app = Router::new()

@@ -7,7 +7,6 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
-use otel_logger::Logger;
 use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use reqwest_tracing::TracingMiddleware;
@@ -126,8 +125,7 @@ fn build_http_client(client: reqwest::Client) -> ClientWithMiddleware {
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
-    let logger = Logger::from_env(Some("LOG"))?;
-    let _guard = logger.init()?;
+    let _guard = otel_logger::init_logging_from_env(None)?;
 
     let state = AppState {
         articles: Arc::new(tokio::sync::RwLock::new(Vec::new())),
