@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- Explain W3C propagator registration and show how incoming trace context and Axum route templates shape server spans. Add a local propagation check and explain outbound client instrumentation and optional response headers.
+- Document compatible OpenTelemetry versions and how to check for duplicate dependencies when incoming trace context is lost.
+
 ### Tests
 
 - Report each failure class, event level and response body scenario separately with `rstest`.

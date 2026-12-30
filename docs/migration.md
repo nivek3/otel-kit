@@ -2,9 +2,8 @@
 
 ## Splitting `tracing-otel`
 
-The upcoming release replaces `tracing-otel` with `otel-http` and `otel-logger`.
-There is no compatibility crate under the old name. The following `0.34`
-requirements describe the workspace target, not an already published split.
+The 0.34 series split `tracing-otel` into `otel-http` and `otel-logger`.
+There is no compatibility crate under the old name.
 
 ```toml
 # Before: Logger plus direct HTTP helpers.
@@ -40,7 +39,7 @@ otel-init = { version = "0.34", features = ["subscriber"] }
 | `tracing_otel::macros` | `otel_http::macros`; macros themselves remain exported at the root |
 | Root or `logger::` Logger types, `FmtSpan`, `init_logging` | Corresponding root entries in `otel_logger` |
 | `tracing_otel::logger::{init_tracing_from_logger, setup_tracing, init_layer}` | Corresponding root functions in `otel_logger` |
-| `tracing_otel::logger::default::max_log_files()` | `otel_logger::LoggerFileAppender::default().max_log_files` (see [File retention](#file-retention)) |
+| `tracing_otel::logger::default::max_log_files()` | See [File retention](#file-retention) for the change in defaults. |
 | Other `tracing_otel::logger::default` helpers | Corresponding functions in `otel_logger::default` |
 | Root or `logger::` environment helpers | Corresponding root functions in `otel_logger`, with `env` |
 | Root, `otel::`, or `logger::` `init_env_filter` | `otel_logger::init_env_filter`, or `otel_init::init_env_filter` with `subscriber` |
@@ -68,11 +67,12 @@ unchanged by the split.
 
 ### File retention
 
-The `default::max_log_files()` helper has been removed. The new default is
-`0`, so enabling file output without a limit keeps all rotated files.
-To keep the previous limit of five files including the current file, call
-`.with_max_log_files(5)` on the appender, set `max_log_files` to `5` in the
-file configuration, or set `LOG_FILE_MAX_LOG_FILES=5`.
+The initial `otel-logger` release kept `default::max_log_files()` and its
+five-file limit. The later switch to `LoggerFileAppender::default()` removed
+that helper and changed the default to `0` (unlimited).
+
+To keep five files including the current one across upgrades, set
+`LOG_FILE_MAX_LOG_FILES=5` or set the appender's `max_log_files` field to `5`.
 
 ## Native SDK resource configuration
 
@@ -89,7 +89,7 @@ SDK's environment merge order and explicit attribute overrides.
 
 ## OpenTelemetry 0.33
 
-The next release uses OpenTelemetry `0.33` and `tracing-opentelemetry` `0.34`.
+The 0.34 series uses OpenTelemetry `0.33` and `tracing-opentelemetry` `0.34`.
 Align direct dependencies on the API, SDK, HTTP helpers, and exporters with
 these versions when passing OpenTelemetry types to this library. Dependency
 requirements allow compatible patch releases; applications control resolution

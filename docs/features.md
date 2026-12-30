@@ -7,11 +7,11 @@ helpers they use; Logger itself is available without any feature flags.
 
 | Feature | Adds | Enables |
 | --- | --- | --- |
-| `fields` | Request/header extraction | `dep:http` only |
+| `fields` | Request/header extraction | `dep:http`, `dep:http-extract` (`request-id`, `scheme`) |
 | `macros` | Root `dyn_span!` and `dyn_event!` macros | `dep:tracing` |
 | `http` | `propagation` context extraction and injection | `fields`, `dep:http`, `dep:opentelemetry`, `dep:opentelemetry-http` |
 | `context` | Current trace/span IDs and remote-parent attachment | `http`, `dep:tracing`, `dep:tracing-opentelemetry` |
-| `span` | Shared HTTP server span creation | `context`, `macros` |
+| `span` | Shared HTTP server span creation | `context`, `macros`, `http-extract/authority` |
 
 `dep:` denotes an optional dependency, not another crate feature. In particular,
 `fields` does not enable the `http` propagation feature.
@@ -30,7 +30,7 @@ Logger always depends on `otel-init` with `subscriber`. The old `logger`, `otel`
 and implicit `opentelemetry-otlp` features are removed. Exporter construction in
 application code requires a direct exporter dependency.
 
-Dependency examples for the upcoming split release:
+Add the dependencies your application uses.
 
 ```toml
 # Shared HTTP helpers.

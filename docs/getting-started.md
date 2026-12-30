@@ -1,8 +1,6 @@
 # Getting started
 
-The workspace version is `0.34.0`. The `otel-http` / `otel-logger` split is
-for the upcoming release; the dependency snippets describe that target.
-`Logger` is available without features; HTTP helpers require explicit features.
+`Logger` is available without features. HTTP helpers require explicit features.
 
 ## Application logging
 
@@ -63,16 +61,5 @@ the complete mapping used by the repository.
 
 ## Axum middleware
 
-Use `axum_otel::trace_layer()` for request spans and initialize the subscriber
-separately with `otel-logger` or your existing setup.
-
-```toml
-[dependencies]
-axum-otel = "0.34"
-otel-logger = "0.34"
-anyhow = "1"
-axum = "0.8"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
-```
-
-Continue with [Axum request tracing](axum.md) for a complete layer setup.
+Start with the [`axum-otel` quick start](https://github.com/nivek3/otel-kit/tree/main/crates/axum-otel#quick-start).
+See [Axum request tracing](axum.md) for callback overrides and failure handling.

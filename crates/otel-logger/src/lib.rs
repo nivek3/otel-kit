@@ -8,69 +8,49 @@
     unused_import_braces,
     unused_qualifications
 )]
-//! OpenTelemetry logging configuration and initialization.
+//! Console and file logging with OpenTelemetry tracing, metrics and optional log export.
 //!
-//! This crate provides a flexible and configurable logging system that integrates
-//! OpenTelemetry tracing and metrics. It offers both programmatic configuration
-//! through a builder pattern and environment variable-based configuration.
+//! [`Logger`] installs a global subscriber and the W3C Trace Context propagator.
+//! Initialize once per process and keep the [`LoggerGuard`] alive until shutdown.
+//! No collector is required for local logs or trace IDs.
 //!
-//! # Features
-//!
-//! - Builder-style configuration API
-//! - Environment variable support (with "env" feature)
-//! - Multiple log formats (compact, pretty, json)
-//! - SDK environment settings for sampling (`OTEL_TRACES_SAMPLER`) and metric export
-//!   intervals (`OTEL_METRIC_EXPORT_INTERVAL`)
-//! - Custom resource attributes
-//! - Optional console output
-//! - Optional file output
-//!
-//! The default instrumentation scope name is `otel_logger`.
-//! The Logger service name identifies the tracer's instrumentation scope.
-//! Resource `service.name` uses SDK defaults or explicit resource attributes.
-//! Set `OTEL_SERVICE_NAME` to configure the resource service name.
-//!
-//! # Quick Start
+//! ## Quick start
 //!
 //! ```rust
-//! use otel_logger::Logger;
-//! use tracing::Level;
+//! use otel_logger::{LogFormat, Logger};
 //!
 //! #[tokio::main]
 //! async fn main() -> anyhow::Result<()> {
-//!     // Basic initialization with console output
-//!     let guard = Logger::new("my-service").init()?;
-//!
-//!     // Your application code here...
-//!
-//!     // The guard will automatically clean up when dropped
-//!     Ok(())
-//! }
-//! ```
-//!
-//! # Advanced Configuration
-//!
-//! ```rust
-//! use otel_logger::Logger;
-//! use tracing::Level;
-//! use opentelemetry::KeyValue;
-//!
-//! #[tokio::main]
-//! async fn main() -> anyhow::Result<()> {
-//!     let guard = Logger::new("my-service")
-//!         .with_level(Level::DEBUG)
-//!         .with_console_enabled(true)
-//!         .with_attributes(vec![
-//!             KeyValue::new("environment", "production"),
-//!             KeyValue::new("version", "1.0.0"),
-//!         ])
+//!     let _guard = Logger::new("inventory")
+//!         .with_format(LogFormat::Json)
 //!         .init()?;
 //!
-//!     // Your application code here...
-//!
+//!     tracing::info!(items = 42, "inventory loaded");
 //!     Ok(())
 //! }
 //! ```
+//!
+//! Dropping the guard shuts down the providers automatically.
+//!
+//! ## Configuration
+//!
+//! - [`Logger::new`] names the instrumentation scope. Set `OTEL_SERVICE_NAME`
+//!   to name the service in your tracing backend.
+//! - [`Logger::default`] uses compact console output at INFO. A valid `RUST_LOG`
+//!   filter takes precedence over [`Logger::with_level`].
+//! - Enable `env` for `Logger::from_env(None)` and `LOG_*` settings.
+//!   Environment configuration defaults to ANSI off. Builders default to ANSI on.
+//! - Configure file rotation with [`LoggerFileAppender`]. Use
+//!   [`Logger::with_span_events`] to opt into span creation and closure logs.
+//!
+//! ## Export
+//!
+//! Set `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_PROTOCOL` for a
+//! collector. [`Logger::with_otel_logs_enabled`] enables the log provider.
+//! These settings are independent of console and file output.
+//!
+//! See the [environment variable reference](https://github.com/nivek3/otel-kit/blob/main/docs/logger.md#environment-mapping)
+//! and [Axum example](https://github.com/nivek3/otel-kit/tree/main/examples/otel).
 
 mod config;
 mod deserialize;
