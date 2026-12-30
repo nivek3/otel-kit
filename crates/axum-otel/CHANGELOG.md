@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Record Axum span fields in one batch and skip route lookup and name formatting for disabled spans. Custom layers receive fewer `on_record` calls. An absent route or peer can appear in `Record::contains` without producing a visited value.
 - Borrow the HTTP method when naming a request span without a matched route, avoiding a temporary string.
 
 ### Fixed
