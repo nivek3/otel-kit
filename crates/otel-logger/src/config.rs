@@ -23,34 +23,29 @@ use super::env::init_logger_from_env;
 
 /// Log output format
 #[derive(Debug, Default, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
 pub enum LogFormat {
     /// Compact single-line format
-    #[serde(rename = "compact")]
     #[default]
     Compact,
     /// Pretty multi-line format with colors
-    #[serde(rename = "pretty")]
     Pretty,
     /// JSON format for structured logging
-    #[serde(rename = "json")]
     Json,
 }
 
 /// Log file rotation strategy
 #[derive(Debug, Default, Clone, Copy, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
 pub enum LogRollingRotation {
     /// Rotate every minute
-    #[serde(rename = "minutely")]
     Minutely,
     /// Rotate every hour (default)
-    #[serde(rename = "hourly")]
     #[default]
     Hourly,
     /// Rotate daily
-    #[serde(rename = "daily")]
     Daily,
     /// Never rotate
-    #[serde(rename = "never")]
     Never,
 }
 
