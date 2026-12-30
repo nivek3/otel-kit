@@ -4,7 +4,6 @@ use axum::{
     extract::{Path, State},
     routing::{get, post},
 };
-use otel_logger::Logger;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -72,9 +71,7 @@ async fn create_user(State(state): State<AppState>, Json(payload): Json<CreateUs
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
-    let mut logger = Logger::from_env(Some("LOG"))?;
-    logger = logger.with_ansi(true);
-    let _guard = logger.init()?;
+    let _guard = otel_logger::init_logging_from_env(None)?;
 
     let state = AppState {
         users: Arc::new(tokio::sync::RwLock::new(Vec::new())),
