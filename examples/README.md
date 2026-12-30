@@ -7,14 +7,13 @@
 
 ## Span lifecycle logs
 
-All examples read logging configuration from environment variables. To disable
-span lifecycle logs such as `new` and `close`, set the following in the `.env`
-file or the service's environment file:
+The examples omit span lifecycle logs by default. To include `new` and `close`,
+add this line to the service's environment file.
 
 ```dotenv
-LOG_SPAN_EVENTS=FMT::NONE
+LOG_SPAN_EVENTS='FMT::NEW|FMT::CLOSE'
 ```
 
-This only disables span lifecycle messages in console and file output.
-OpenTelemetry spans and trace export remain enabled, and explicit log events,
-including the HTTP `response` log, are still emitted according to the log filter.
+The `new` message appears when the span is created, before the HTTP middleware
+records the route, request ID and trace ID. The setting leaves OpenTelemetry
+span export and explicit events such as HTTP `response` unchanged.

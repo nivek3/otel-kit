@@ -120,9 +120,9 @@ pub mod default {
         "log".to_string()
     }
 
-    /// Returns the default span events: creation and closure.
+    /// Disables span lifecycle logs by default.
     pub fn span_events() -> FmtSpan {
-        FmtSpan::NEW | FmtSpan::CLOSE
+        FmtSpan::NONE
     }
 
     /// Returns the default log file rotation: hourly.

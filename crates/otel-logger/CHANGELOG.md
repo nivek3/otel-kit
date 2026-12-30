@@ -20,6 +20,7 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ### Changed
 
+- Console and file output now omit span lifecycle logs by default. Set `LOG_SPAN_EVENTS='FMT::NEW|FMT::CLOSE'` or call `.with_span_events(FmtSpan::NEW | FmtSpan::CLOSE)` to restore the previous output. Explicit events and OpenTelemetry span export are unchanged.
 - Select Compact, Pretty, or JSON directly in `init_layer` and reuse the existing `BoxLayer` return type.
 - Match span event names directly while retaining both `FMT::` and `FmtSpan::` spellings.
 
