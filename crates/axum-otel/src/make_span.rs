@@ -79,28 +79,31 @@ impl Default for AxumOtelSpanCreator {
 
 impl<B> MakeSpan<B> for AxumOtelSpanCreator {
     fn make_span(&mut self, request: &http::Request<B>) -> tracing::Span {
-        let http_method = request.method().as_str();
-        let http_route = request
-            .extensions()
-            .get::<MatchedPath>()
-            .map(|p| p.as_str());
-
-        let peer = request
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|ConnectInfo(addr)| *addr);
-
-        let span_name = http_route.map(|route| format!("{http_method} {route}"));
-
         make_request_span(self.level, request, |span| {
-            span.record("otel.name", span_name.as_deref().unwrap_or(http_method));
-            span.record("otel.kind", tracing::field::debug(SpanKind::Server));
-            if let Some(route) = http_route {
-                span.record("http.route", route);
+            if span.is_disabled() {
+                return;
             }
-            if let Some(peer) = peer {
-                span.record("client.address", tracing::field::display(peer.ip()));
-            }
+
+            let http_method = request.method().as_str();
+            let http_route = request
+                .extensions()
+                .get::<MatchedPath>()
+                .map(|p| p.as_str());
+
+            let peer = request
+                .extensions()
+                .get::<ConnectInfo<SocketAddr>>()
+                .map(|ConnectInfo(addr)| *addr);
+
+            let span_name = http_route.map(|route| format!("{http_method} {route}"));
+
+            tracing::record_all!(
+                span,
+                otel.name = span_name.as_deref().unwrap_or(http_method),
+                otel.kind = ?SpanKind::Server,
+                http.route = http_route,
+                client.address = peer.map(|p| tracing::field::display(p.ip()))
+            );
         })
     }
 }

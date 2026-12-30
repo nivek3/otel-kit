@@ -50,7 +50,7 @@ pub fn make_request_span<B>(
         network.protocol.version = Empty,
         // OpenTelemetry fields
         otel.name = Empty,
-        otel.kind = ?Empty,
+        otel.kind = Empty,
         otel.status_code = Empty,
         otel.status_description = Empty,
         // Request tracking
@@ -64,28 +64,20 @@ pub fn make_request_span<B>(
         user_agent.original = Empty
     );
 
-    if let Ok(Some(authority)) = http_extract::extract_request_authority(request) {
-        let host = authority.host();
-        let address = host.trim_start_matches('[').trim_end_matches(']');
-        span.record("server.address", address);
-        if let Some(port) = authority.port_u16() {
-            span.record("server.port", i64::from(port));
-        }
-    }
-    if let Ok(Some(user_agent)) = fields::extract_user_agent(request) {
-        span.record("user_agent.original", user_agent);
-    }
-    if let Some(version) = fields::extract_network_protocol_version(request) {
-        span.record("network.protocol.version", version);
-    }
-    if let Ok(Some(request_id)) = fields::extract_request_request_id(request) {
-        span.record("request_id", request_id);
-    }
-    if let Some(query) = fields::extract_url_query(request) {
-        span.record("url.query", query);
-    }
-    if let Ok(Some(scheme)) = fields::extract_request_url_scheme(request) {
-        span.record("url.scheme", scheme.as_str());
+    if !span.is_disabled() {
+        let authority = http_extract::extract_request_authority(request).unwrap_or(None);
+        let server = authority.as_ref();
+
+        tracing::record_all!(
+            span,
+            server.address = server.map(|a| a.host().trim_start_matches('[').trim_end_matches(']')),
+            server.port = server.and_then(|a| a.port_u16()).map(i64::from),
+            user_agent.original = fields::extract_user_agent(request).unwrap_or(None),
+            network.protocol.version = fields::extract_network_protocol_version(request),
+            request_id = fields::extract_request_request_id(request).unwrap_or(None),
+            url.query = fields::extract_url_query(request),
+            url.scheme = fields::extract_request_url_scheme(request).unwrap_or(None)
+        );
     }
 
     customize_span(&span);
@@ -150,6 +142,16 @@ mod tests {
 
         provider.shutdown().expect("provider should shut down");
         request_span
+    }
+
+    #[test]
+    fn disabled_request_span_still_runs_customization() {
+        tracing::subscriber::with_default(tracing::subscriber::NoSubscriber::default(), || {
+            let mut called = false;
+            let span = make_request_span(Level::INFO, &Request::new(()), |_| called = true);
+            assert!(span.is_disabled());
+            assert!(called);
+        });
     }
 
     #[test]

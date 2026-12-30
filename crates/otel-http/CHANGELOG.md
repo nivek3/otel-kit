@@ -8,10 +8,12 @@
 
 ### Changed
 
+- Record optional HTTP fields in a single `on_record` call for enabled spans, even when all optional values are absent. Custom layers should visit values to check which fields are present because `Record::contains` can include fields with no value. Disabled spans skip extraction of these fields but still run the customization callback once.
 - Share HTTP header handling across request and response trace propagation.
 
 ### Fixed
 
+- Omit the `otel.kind=Empty` placeholder from Compact and Pretty logs and from JSON span creation events. The actual span kind still appears once the adapter records it.
 - Run context tests without OTLP endpoint configuration or a process-wide tracing subscriber.
 
 - Upgrade to `http-extract` 0.1.4 and directly re-export its Result-based request ID, singular header text, and URL scheme APIs. Remove the forwarding wrappers and local `Forwarded` proto parser; preserve errors for callers and omit invalid optional metadata only at span recording. Proxy schemes are now validated and normalized, with the first validated XFP protocol selected.
