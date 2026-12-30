@@ -1,19 +1,25 @@
-use std::sync::Arc;
+use std::{pin::Pin, sync::Arc, time::Duration};
 
 use anyhow::Result;
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::StatusCode,
+    http::{Extensions, StatusCode},
     routing::{get, post},
 };
-use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
+use reqwest::{Request, Response};
+use reqwest_middleware::{ClientBuilder, ClientWithMiddleware, Error, Next};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use reqwest_tracing::TracingMiddleware;
 use serde::{Deserialize, Serialize};
-use tokio::net::TcpListener;
+use tokio::{
+    net::TcpListener,
+    time::{error::Elapsed, timeout},
+};
 use tower::ServiceBuilder;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
+
+const AUTHOR_LOOKUP_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct Article {
@@ -91,6 +97,7 @@ async fn ensure_author_exists(
             tracing::error!("Failed to build Users service request");
             StatusCode::INTERNAL_SERVER_ERROR
         }
+        Err(Error::Middleware(err)) if err.is::<Elapsed>() => StatusCode::GATEWAY_TIMEOUT,
         _ => StatusCode::BAD_GATEWAY,
     };
     Err((status, "Failed to verify author".into()))
@@ -113,11 +120,25 @@ async fn create_article(
     Json(article)
 }
 
+fn lookup_timeout<'a>(
+    req: Request,
+    extensions: &'a mut Extensions,
+    next: Next<'a>,
+) -> Pin<Box<dyn Future<Output = Result<Response, Error>> + Send + 'a>> {
+    Box::pin(async move {
+        timeout(AUTHOR_LOOKUP_TIMEOUT, next.run(req, extensions))
+            .await
+            .map_err(Error::middleware)?
+    })
+}
+
 fn build_http_client(client: reqwest::Client) -> ClientWithMiddleware {
     let retry_policy = ExponentialBackoff::builder().build_with_max_retries(3);
     ClientBuilder::new(client)
-        // Keep tracing outside retries so all attempts share one client span.
+        // Keep tracing outermost so one client span records the timeout.
+        // Wrap retries and backoff in one deadline so RetryError cannot hide Elapsed.
         .with(TracingMiddleware::default())
+        .with(lookup_timeout)
         .with(RetryTransientMiddleware::new_with_policy(retry_policy))
         .build()
 }
