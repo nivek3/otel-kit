@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::Result;
 use axum::{
     Json, Router,
@@ -9,7 +11,6 @@ use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{RetryTransientMiddleware, policies::ExponentialBackoff};
 use reqwest_tracing::TracingMiddleware;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower::ServiceBuilder;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
@@ -110,23 +111,24 @@ async fn create_article(
     Json(article)
 }
 
+fn build_http_client(client: reqwest::Client) -> ClientWithMiddleware {
+    let retry_policy = ExponentialBackoff::builder().build_with_max_retries(3);
+    ClientBuilder::new(client)
+        // Keep tracing outside retries so all attempts share one client span.
+        .with(TracingMiddleware::default())
+        .with(RetryTransientMiddleware::new_with_policy(retry_policy))
+        .build()
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
     let logger = Logger::from_env(Some("LOG"))?;
     let _guard = logger.init()?;
 
-    let retry_policy = ExponentialBackoff::builder().build_with_max_retries(3);
-    let client: ClientWithMiddleware = ClientBuilder::new(reqwest::Client::new())
-        // Trace HTTP requests. See the tracing crate to make use of these traces.
-        .with(TracingMiddleware::default())
-        // Retry failed requests.
-        .with(RetryTransientMiddleware::new_with_policy(retry_policy))
-        .build();
-
     let state = AppState {
         articles: Arc::new(tokio::sync::RwLock::new(Vec::new())),
-        http_client: client,
+        http_client: build_http_client(reqwest::Client::new()),
     };
 
     let app = Router::new()
@@ -148,3 +150,6 @@ async fn main() -> Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
