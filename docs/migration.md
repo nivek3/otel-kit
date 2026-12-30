@@ -76,14 +76,15 @@ To keep five files including the current one across upgrades, set
 
 ## Axum event fields
 
-Update log queries and span event filters that use the old fields.
+Update log queries and span event filters that compare `status` or `latency`
+against strings. The field names stay the same.
 
 | Event | Previous JSON | New JSON |
 | --- | --- | --- |
-| `response` | `"status": "200"` | `"http.response.status_code": 200` |
+| `response` | `"status": "200"` | `"status": 200` |
 | `response` and `response failed` | `"latency": "12"` | `"latency": 12` |
 
-The dots are part of the JSON key. The span's HTTP status attribute is unchanged.
+The request span still records `http.response.status_code` as an integer.
 Latency remains in whole milliseconds.
 
 ## Native SDK resource configuration

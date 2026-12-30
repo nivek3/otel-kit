@@ -48,8 +48,9 @@ it records. Enable the request span level in your subscriber filter.
 
 ## Failure handling
 
-`AxumOtelOnResponse` records `http.response.status_code` as an integer on both
-the span and the `response` event when headers are available. The body may still fail.
+When headers are available, `AxumOtelOnResponse` records the same integer status
+code as `status` on the `response` event and `http.response.status_code` on the
+request span. The body may still fail.
 
 Both `response` and `response failed` report `latency` in whole milliseconds.
 Durations below one millisecond appear as `0`.

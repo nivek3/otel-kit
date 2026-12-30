@@ -70,7 +70,7 @@ impl<B> OnResponse<B> for AxumOtelOnResponse {
         dyn_event!(
             self.level,
             latency = i64::try_from(latency.as_millis()).unwrap_or(i64::MAX),
-            http.response.status_code = status,
+            status,
             "response"
         );
     }
