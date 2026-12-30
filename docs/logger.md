@@ -54,12 +54,17 @@ defaults to `LOG`.
 | --- | --- | --- |
 | `LOG_SERVICE_NAME` | `service_name` (tracer instrumentation scope) | `orders-api` |
 | `LOG_FORMAT` | `format` | `compact`, `pretty`, or `json` |
-| `LOG_SPAN_EVENTS` | `span_events` | `FMT::NEW|FMT::CLOSE` |
+| `LOG_SPAN_EVENTS` | `span_events` | `FMT::NONE` (default) |
 | `LOG_ANSI` | `ansi` | `false` |
 | `LOG_LEVEL` | `level` | `info` |
 | `LOG_ATTRIBUTES` | resource attributes | `deployment.environment=prod` |
 | `LOG_CONSOLE_ENABLED` | console output | `true` |
 | `LOG_OTEL_LOGS_ENABLED` | OTLP log provider/layer | `true` |
+
+To log span creation and closure, set `LOG_SPAN_EVENTS='FMT::NEW|FMT::CLOSE'`
+or call `.with_span_events(FmtSpan::NEW | FmtSpan::CLOSE)`. This setting
+only affects lifecycle messages in console and file output. Explicit events
+and OpenTelemetry span export still follow their own filters and sampling.
 
 File settings use the `LOG_FILE` prefix:
 

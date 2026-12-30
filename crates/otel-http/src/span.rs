@@ -41,27 +41,38 @@ pub fn make_request_span<B>(
     let span = dyn_span!(
         level,
         "request",
-        // HTTP fields
-        client.address = Empty,
+        // HTTP request
         http.request.method = %fields::extract_http_method(request),
         http.route = Empty,
-        http.response.status_code = Empty,
-        network.protocol.name = fields::extract_network_protocol_name(request),
-        network.protocol.version = Empty,
-        // OpenTelemetry fields
-        otel.name = Empty,
-        otel.kind = Empty,
-        otel.status_code = Empty,
-        otel.status_description = Empty,
-        // Request tracking
-        request_id = Empty,
+
+        // Server and client
         server.address = Empty,
         server.port = Empty,
+        client.address = Empty,
+        user_agent.original = Empty,
+
+        // Network protocol
+        network.protocol.name = fields::extract_network_protocol_name(request),
+        network.protocol.version = Empty,
+
+        // Correlation IDs
+        request_id = Empty,
         trace_id = Empty,
+
+        // URL
         url.path = fields::extract_url_path(request),
         url.query = Empty,
         url.scheme = Empty,
-        user_agent.original = Empty
+
+        // Response and errors
+        http.response.status_code = Empty,
+        error.type = Empty,
+
+        // OpenTelemetry span
+        otel.name = Empty,
+        otel.kind = Empty,
+        otel.status_code = Empty,
+        otel.status_description = Empty
     );
 
     if !span.is_disabled() {

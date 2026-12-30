@@ -113,6 +113,7 @@ async fn main() -> anyhow::Result<()> {
 | ----------------------- | --------------- | ---------- | ------------------------------------------------------ |
 | `service_name`          | `String`        | `otel_logger` | Tracer instrumentation scope name; does not set resource `service.name` |
 | `format`                | `LogFormat`     | `Compact`  | Log output format: `Compact`, `Pretty`, `Json`         |
+| `span_events`           | `FmtSpan`       | `NONE`     | Span lifecycle logs for console and file output |
 | `ansi`                  | `bool`          | `true`     | Whether to enable ANSI color output                    |
 | `level`                 | `Level`         | `INFO`     | Log level filtering                                    |
 | `attributes`            | `Vec<KeyValue>` | `[]`       | Custom OpenTelemetry attributes                        |
@@ -150,6 +151,9 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 
 # Log level (takes precedence over code configuration)
 export RUST_LOG=debug
+
+# Optional span creation and closure logs
+# export LOG_SPAN_EVENTS='FMT::NEW|FMT::CLOSE'
 
 # Resource attributes
 export OTEL_SERVICE_NAME=my-service

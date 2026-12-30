@@ -22,7 +22,9 @@ context is applied.
 | `otel.name` | Method plus matched route when available |
 | `otel.kind` | OpenTelemetry server span kind |
 | `http.response.status_code` | Integer response status recorded on response |
-| `otel.status_code` / `otel.status_description` | Response/failure callbacks |
+| `error.type` | HTTP 5xx code as a string (e.g. `"503"`), or `_OTHER` for service and body read errors |
+| `otel.status_code` | `ERROR` for 5xx responses, service errors and body read errors, otherwise unset |
+| `otel.status_description` | Original error message for service and body read errors only |
 
 The names follow the OpenTelemetry
 [HTTP span semantic conventions](https://opentelemetry.io/docs/specs/semconv/http/http-spans/)

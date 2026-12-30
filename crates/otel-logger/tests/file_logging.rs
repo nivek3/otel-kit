@@ -4,7 +4,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use otel_logger::{FmtSpan, LogFormat, LogRollingRotation, Logger, LoggerFileAppender};
+use otel_logger::{LogFormat, LogRollingRotation, Logger, LoggerFileAppender};
 use rstest::rstest;
 use tracing::Level;
 
@@ -69,7 +69,6 @@ fn outputs_share_format_filter_and_span_fields(
             .env("RUST_LOG", level)
             .env("LOG_ANSI", ansi.to_string())
             .env("LOG_CONSOLE_ENABLED", console_enabled.to_string())
-            .env("LOG_SPAN_EVENTS", "FMT::NONE")
             .env("LOG_FILE_ENABLE", file_enabled.to_string())
             .env("LOG_FILE_DIR", &dir.0)
             .env("LOG_FILE_FILENAME_PREFIX", "output")
@@ -165,11 +164,7 @@ async fn file_logging_child() {
     if source == "env_override" {
         logger = logger.with_format(LogFormat::Json);
     }
-    let guard = logger
-        .with_level(Level::INFO)
-        .with_span_events(FmtSpan::NONE)
-        .init()
-        .unwrap();
+    let guard = logger.with_level(Level::INFO).init().unwrap();
     {
         let span = tracing::info_span!(
             "request",

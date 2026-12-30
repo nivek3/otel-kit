@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Declare `error.type` on HTTP server spans so framework callbacks can record the failure category.
+
 ### Tests
 
 - Run URL scheme, authority and invalid Host header cases independently with `rstest`.
