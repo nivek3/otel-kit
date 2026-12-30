@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Documentation
+
+- Show how to select HTTP features and build a server span. Publish all optional modules on docs.rs.
+
 ### Added
 
 - Declare `error.type` on HTTP server spans so framework callbacks can record the failure category.

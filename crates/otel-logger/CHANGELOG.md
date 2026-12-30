@@ -1,10 +1,14 @@
 # Changelog
 
 This file retains the history of `tracing-otel` and `tracing-otel-extra`.
-Versions through `0.34.0` below were published under those predecessor names;
-`otel-logger` is a new package introduced by the upcoming split.
+Versions through `0.34.0` were published under those names.
+`otel-logger` was first published at `0.34.1`.
 
 ## [Unreleased]
+
+### Documentation
+
+- Clarify initialization, shutdown, logging defaults and optional OTLP export. Include the `env` APIs on docs.rs.
 
 ### Added
 

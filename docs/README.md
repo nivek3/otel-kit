@@ -1,43 +1,24 @@
 # otel-kit
 
-`otel-kit` is the repository for four Rust crates that cover
-different observability boundaries:
+Start with [Axum request tracing](axum.md) if you already have a subscriber.
+For a new service, [set up logging](getting-started.md) first.
 
-- `otel-init` initializes OpenTelemetry providers and tracing subscribers;
-- `otel-http` provides shared inbound HTTP server spans and context propagation;
-- `otel-logger` provides application logging and bootstrap for one process;
-- `axum-otel` adapts the shared HTTP span behavior to Axum and
-`tower-http::TraceLayer`.
+## Choose a crate
 
-Choose the smallest crate that owns the behavior your application needs. An
-Axum application can use `axum-otel` with its own subscriber, while an
-application that wants the repository's complete logging setup can combine it
-with `otel-logger`, adding `env` for environment configuration. Provider-only
-users can depend directly on `otel-init`.
+| Crate | Responsibility |
+| --- | --- |
+| [`axum-otel`](https://docs.rs/axum-otel) | Axum middleware built on `tower-http` |
+| [`otel-http`](https://docs.rs/otel-http) | Framework-independent HTTP spans and propagation |
+| [`otel-logger`](https://docs.rs/otel-logger) | Application logging and OpenTelemetry initialization |
+| [`otel-init`](https://docs.rs/otel-init) | Provider configuration and shutdown |
 
-The workspace version is `0.34.0`; the package split is for the upcoming release.
-`Cargo.toml` declares Rust 1.96.0 as the minimum supported Rust version. The repository toolchain may
-pin a newer compiler for local development.
+This guide covers the workspace. The links above open the published API
+references. The workspace requires Rust 1.96.0 or newer.
 
-## Where to start
+## Guides
 
-- [Getting started](getting-started.md) — install the right crates and build a
-minimal application.
-- [Crates](crates.md) — choose the smallest crate for each observability
-responsibility.
-- [Cargo features](features.md) — keep optional dependencies and capabilities
-explicit.
-- [Comparison with](comparison.md) `axum-tracing-opentelemetry` — choose between
-focused request middleware and this workspace's broader observability setup.
-- [OTLP export and lifecycle](otlp.md) — configure exporters and shut providers
-down safely.
-- [HTTP span attributes](http-spans.md) — understand emitted fields before
-writing dashboards or alerts.
-
-The complete type-level references are on
-[docs.rs for](https://docs.rs/otel-http) `otel-http`,
-[docs.rs for](https://docs.rs/otel-logger) `otel-logger`,
-[docs.rs for](https://docs.rs/otel-init) `otel-init`, and
-[docs.rs for](https://docs.rs/axum-otel) `axum-otel`.
-
-The new crate references become available when the split packages are published.
+- [Crate boundaries](crates.md) and [Cargo features](features.md)
+- [Logger configuration](logger.md) and [OTLP export](otlp.md)
+- [HTTP span attributes](http-spans.md) and [runnable examples](examples.md)
+- [Comparison with `axum-tracing-opentelemetry`](comparison.md)
+- [Migration from `tracing-otel`](migration.md#splitting-tracing-otel)

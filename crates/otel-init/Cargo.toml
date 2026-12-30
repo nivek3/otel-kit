@@ -13,6 +13,9 @@ repository = "https://github.com/nivek3/otel-kit/tree/main/crates/otel-init"
 readme = "README.md"
 keywords = ["tracing", "opentelemetry"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 subscriber = ["dep:tracing-subscriber", "dep:opentelemetry-appender-tracing"]
 

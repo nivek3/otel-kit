@@ -49,12 +49,11 @@ module and no blanket forwarding of `otel-init` or SDK crates.
 
 ### `axum-otel`
 
-- `trace_layer()` and its return type `AxumOtelTraceLayer`
-- `AxumOtelClassifier`
+- `trace_layer()`, `AxumOtelTraceLayer` and `AxumOtelClassifier`
 - `AxumOtelSpanCreator`
 - `AxumOtelOnResponse`
 - `AxumOtelOnFailure`
 - `Level` re-export from `tracing`
 
 See [features](features.md) for dependency choices and
-[migration](migration.md#splitting-tracing-otel) for the upcoming package split.
+[migration](migration.md#splitting-tracing-otel) for the split from `tracing-otel`.

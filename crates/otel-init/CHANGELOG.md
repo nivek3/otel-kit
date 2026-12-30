@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Documentation
 
+- Explain automatic and manual W3C Trace Context registration. Include subscriber APIs on docs.rs.
 - Show how to attach providers to `OtelGuard` as they initialize and when subscriber installation takes over shutdown.
 
 ### Tests
