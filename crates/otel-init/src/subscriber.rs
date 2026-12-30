@@ -81,15 +81,11 @@ pub fn init_tracing_subscriber(
     let metrics_layer = tracing_opentelemetry::MetricsLayer::new(meter_provider.clone());
     let otel_layer = tracing_opentelemetry::OpenTelemetryLayer::new(tracer);
 
-    let mut extended_layers: Vec<BoxLayer> = vec![Box::new(metrics_layer), Box::new(otel_layer)];
-
-    // Add OpenTelemetry logs bridge layer if logger_provider is provided
-    if let Some(ref logger_provider) = logger_provider {
-        let otel_logs_layer = OpenTelemetryTracingBridge::new(logger_provider);
-        extended_layers.push(Box::new(otel_logs_layer));
+    layers.push(metrics_layer.boxed());
+    layers.push(otel_layer.boxed());
+    if let Some(provider) = &logger_provider {
+        layers.push(OpenTelemetryTracingBridge::new(provider).boxed());
     }
-
-    layers.extend(extended_layers);
 
     let guard = OtelGuard::new(Some(tracer_provider), Some(meter_provider), logger_provider);
     tracing_subscriber::registry()

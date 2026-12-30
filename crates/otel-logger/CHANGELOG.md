@@ -14,6 +14,7 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ### Changed
 
+- Select Compact, Pretty, or JSON directly in `init_layer` and reuse the existing `BoxLayer` return type.
 - Match span event names directly while retaining both `FMT::` and `FmtSpan::` spellings.
 
 ### Documentation

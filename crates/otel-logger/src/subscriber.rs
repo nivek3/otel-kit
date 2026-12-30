@@ -9,7 +9,7 @@ use otel_init::{
 use tracing::Level;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::{
-    Layer, Registry,
+    Layer,
     fmt::{
         self, MakeWriter,
         format::FmtSpan,
@@ -24,37 +24,21 @@ pub(crate) struct OutputLayers {
     pub(crate) worker_guard: Option<WorkerGuard>,
 }
 
-/// Apply the specified format to a tracing layer
-fn apply_layer_format<N, W>(
-    layer: fmt::Layer<Registry, N, fmt::format::Format, W>,
-    format: &LogFormat,
-) -> Box<dyn Layer<Registry> + Sync + Send>
+/// Create an output layer with the selected format and writer.
+pub fn init_layer<W>(writer: W, format: &LogFormat, span_events: FmtSpan, ansi: bool) -> BoxLayer
 where
-    N: for<'writer> fmt::format::FormatFields<'writer> + Sync + Send + 'static,
     W: for<'writer> MakeWriter<'writer> + Sync + Send + 'static,
-{
-    match format {
-        LogFormat::Compact => layer.compact().boxed(),
-        LogFormat::Pretty => layer.pretty().boxed(),
-        LogFormat::Json => layer.json().flatten_event(true).boxed(),
-    }
-}
-
-/// Initialize a format layer with the given writer and format
-pub fn init_layer<W2>(
-    writer: W2,
-    format: &LogFormat,
-    span_events: FmtSpan,
-    ansi: bool,
-) -> Box<dyn Layer<Registry> + Sync + Send>
-where
-    W2: for<'writer> MakeWriter<'writer> + Sync + Send + 'static,
 {
     let layer = fmt::Layer::new()
         .with_writer(writer)
         .with_ansi(ansi)
         .with_span_events(span_events);
-    apply_layer_format(layer, format)
+
+    match format {
+        LogFormat::Compact => layer.compact().boxed(),
+        LogFormat::Pretty => layer.pretty().boxed(),
+        LogFormat::Json => layer.json().flatten_event(true).boxed(),
+    }
 }
 
 /// Create a single formatting layer for all enabled outputs.
