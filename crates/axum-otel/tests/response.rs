@@ -18,7 +18,7 @@ use opentelemetry::{
 use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider};
 use rstest::rstest;
 use tower::{ServiceBuilder, ServiceExt, service_fn};
-use tower_http::{classify::ServerErrorsFailureClass, trace::OnFailure};
+use tower_http::trace::OnFailure;
 use tracing::{Span, subscriber::DefaultGuard};
 use tracing_subscriber::{Registry, filter::LevelFilter, layer::SubscriberExt};
 
@@ -61,7 +61,11 @@ async fn body_error_marks_the_span_without_changing_http_status() {
         span.attributes
             .contains(&KeyValue::new("http.response.status_code", 200_i64))
     );
-    assert_eq!(span.status, Status::error(format!("Error: {error}")));
+    assert_eq!(span.status, Status::error(error.to_string()));
+    assert!(
+        span.attributes
+            .contains(&KeyValue::new("error.type", "_OTHER"))
+    );
     assert!(span.attributes.contains(&KeyValue::new("level", "INFO")));
     let [response, failure] = &span.events[..] else {
         panic!(
@@ -101,9 +105,11 @@ async fn server_error_is_reported_before_the_body_and_only_once() {
     assert!(response.into_body().collect().await.is_err());
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     let spans = exporter.get_finished_spans().unwrap();
-    assert_eq!(
-        spans[0].status,
-        Status::error(ServerErrorsFailureClass::StatusCode(status).to_string())
+    assert_eq!(spans[0].status, Status::error(""));
+    assert!(
+        spans[0]
+            .attributes
+            .contains(&KeyValue::new("error.type", "500"))
     );
 }
 
@@ -143,6 +149,12 @@ async fn filtered_failure_events_do_not_hide_body_errors_or_mark_unread_bodies(
     } else {
         assert_eq!(span.status, Status::Unset);
     }
+    assert_eq!(
+        span.attributes
+            .iter()
+            .any(|attr| attr.key.as_str() == "error.type"),
+        failed
+    );
     assert!(span.events.iter().all(|e| e.name != "response failed"));
 }
 
@@ -159,7 +171,12 @@ async fn service_error_has_no_http_status() {
     };
     assert_eq!(error.to_string(), "before headers");
     let spans = exporter.get_finished_spans().unwrap();
-    assert_eq!(spans[0].status, Status::error("Error: before headers"));
+    assert_eq!(spans[0].status, Status::error("before headers"));
+    assert!(
+        spans[0]
+            .attributes
+            .contains(&KeyValue::new("error.type", "_OTHER"))
+    );
     assert!(
         !spans[0]
             .attributes

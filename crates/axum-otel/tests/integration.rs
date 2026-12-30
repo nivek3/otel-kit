@@ -1,4 +1,7 @@
-use std::{net::SocketAddr, sync::OnceLock};
+use std::{
+    net::SocketAddr,
+    sync::{Arc, OnceLock},
+};
 
 use axum::{
     Router,
@@ -20,7 +23,10 @@ use opentelemetry_sdk::{
 use rstest::rstest;
 use tokio::sync::Mutex;
 use tower::ServiceExt;
-use tower_http::{classify::ServerErrorsFailureClass, trace::OnFailure};
+use tower_http::{
+    classify::ServerErrorsFailureClass,
+    trace::{MakeSpan, OnFailure},
+};
 use tracing::instrument;
 use tracing_subscriber::{Registry, layer::SubscriberExt};
 
@@ -72,8 +78,6 @@ fn app() -> Router<()> {
 
 #[test]
 fn unmatched_span_uses_only_the_method_as_its_name() {
-    use tower_http::trace::MakeSpan;
-
     let (exporter, provider) = test_provider();
     let subscriber = Registry::default().with(tracing_opentelemetry::OpenTelemetryLayer::new(
         provider.tracer("unmatched-test"),
@@ -99,28 +103,40 @@ fn unmatched_span_uses_only_the_method_as_its_name() {
 }
 
 #[rstest]
-#[case::body_error(ServerErrorsFailureClass::Error("body read failed".into()), true)]
-#[case::server_error(
-    ServerErrorsFailureClass::StatusCode(StatusCode::INTERNAL_SERVER_ERROR),
-    true
+#[case::body_error(
+    ServerErrorsFailureClass::Error("body read failed".into()),
+    Status::error("body read failed"),
+    Some("_OTHER")
 )]
-#[case::client_error(ServerErrorsFailureClass::StatusCode(StatusCode::BAD_REQUEST), false)]
+#[case::server_error(
+    ServerErrorsFailureClass::StatusCode(StatusCode::SERVICE_UNAVAILABLE),
+    Status::error(""),
+    Some("503")
+)]
+#[case::client_error(
+    ServerErrorsFailureClass::StatusCode(StatusCode::BAD_REQUEST),
+    Status::Unset,
+    None
+)]
 fn failure_status_does_not_depend_on_event_level(
     #[values(Level::WARN, Level::INFO)] level: Level,
     #[case] failure: ServerErrorsFailureClass,
-    #[case] is_error: bool,
+    #[case] expected: Status,
+    #[case] error_type: Option<&str>,
 ) {
     let (exporter, provider) = test_provider();
-    let subscriber = Registry::default().with(tracing_opentelemetry::OpenTelemetryLayer::new(
-        provider.tracer("failure-test"),
-    ));
-    let description = failure.to_string();
+    let (reader, writer) = std::io::pipe().unwrap();
+    let logs = tracing_subscriber::fmt::layer()
+        .with_ansi(false)
+        .with_writer(Arc::new(writer));
+    let subscriber = Registry::default()
+        .with(logs)
+        .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("failure-test")));
+    let classification = failure.to_string();
     tracing::subscriber::with_default(subscriber, || {
-        let span = tracing::info_span!(
-            "request",
-            otel.status_code = tracing::field::Empty,
-            otel.status_description = tracing::field::Empty,
-        );
+        let span = AxumOtelSpanCreator::new()
+            .level(Level::INFO)
+            .make_span(&Request::new(()));
         let _entered = span.enter();
         AxumOtelOnFailure::new()
             .level(level)
@@ -129,12 +145,29 @@ fn failure_status_does_not_depend_on_event_level(
     provider.force_flush().unwrap();
     let spans = exporter.get_finished_spans().unwrap();
     assert_eq!(spans.len(), 1);
-    let expected = if is_error {
-        Status::error(description)
-    } else {
-        Status::Unset
-    };
     assert_eq!(spans[0].status, expected, "event level: {level}");
+    assert_eq!(span_attr(&spans[0], "error.type").as_deref(), error_type);
+    let log = std::io::read_to_string(reader).unwrap();
+    assert!(
+        log.contains(&format!("classification={classification}")),
+        "{log}"
+    );
+    if let Some(kind) = error_type {
+        assert!(log.contains("otel.status_code=\"ERROR\""), "{log}");
+        assert!(log.contains(&format!("error.type={kind:?}")), "{log}");
+    } else {
+        assert!(!log.contains("otel.status_code="), "{log}");
+        assert!(!log.contains("error.type="), "{log}");
+    }
+    match expected {
+        Status::Error { description } if !description.is_empty() => {
+            assert!(
+                log.contains(&format!("otel.status_description={description:?}")),
+                "{log}"
+            );
+        }
+        _ => assert!(!log.contains("otel.status_description="), "{log}"),
+    }
     provider.shutdown().unwrap();
 }
 

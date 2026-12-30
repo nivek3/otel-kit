@@ -6,10 +6,13 @@ use tracing::Level;
 ///
 /// Original implementation from [tower-http](https://github.com/tower-rs/tower-http/blob/main/tower-http/src/trace/on_failure.rs).
 ///
-/// This component updates the span's `otel.status_code` and `otel.status_description`
-/// when a server status, service, or response-body error occurs, independently
-/// of the configured event level. Use [`crate::trace_layer`] to classify body
-/// read errors. `TraceLayer::new_for_http()` finishes classification at the headers.
+/// Marks the span as an error before emitting the failure event, even if the
+/// event is filtered out. For 5xx responses, `error.type` is the status code
+/// as a string. Service and response-body errors use `_OTHER` and record the
+/// error message as `otel.status_description`.
+///
+/// Use [`crate::trace_layer`] to classify body read errors.
+/// `TraceLayer::new_for_http()` finishes classification at the headers.
 ///
 /// # Example
 ///
@@ -56,22 +59,31 @@ impl OnFailure<ServerErrorsFailureClass> for AxumOtelOnFailure {
         latency: std::time::Duration,
         span: &tracing::Span,
     ) {
+        match &failure_classification {
+            ServerErrorsFailureClass::StatusCode(status) if status.is_server_error() => {
+                tracing::record_all!(
+                    span,
+                    otel.status_code = "ERROR",
+                    error.type = status.as_str()
+                );
+            }
+            ServerErrorsFailureClass::Error(error) => {
+                // tracing-opentelemetry applies the last status field in the batch.
+                tracing::record_all!(
+                    span,
+                    otel.status_code = "ERROR",
+                    otel.status_description = error.as_str(),
+                    error.type = "_OTHER"
+                );
+            }
+            _ => {}
+        }
+
         dyn_event!(
             self.level,
             classification = %failure_classification,
             latency = %latency.as_millis(),
             "response failed"
         );
-        let is_error = match &failure_classification {
-            ServerErrorsFailureClass::StatusCode(status) => status.is_server_error(),
-            ServerErrorsFailureClass::Error(_) => true,
-        };
-        if is_error {
-            span.record("otel.status_code", "ERROR");
-            span.record(
-                "otel.status_description",
-                tracing::field::display(failure_classification),
-            );
-        }
     }
 }
