@@ -40,7 +40,8 @@ otel-init = { version = "0.34", features = ["subscriber"] }
 | `tracing_otel::macros` | `otel_http::macros`; macros themselves remain exported at the root |
 | Root or `logger::` Logger types, `FmtSpan`, `init_logging` | Corresponding root entries in `otel_logger` |
 | `tracing_otel::logger::{init_tracing_from_logger, setup_tracing, init_layer}` | Corresponding root functions in `otel_logger` |
-| `tracing_otel::logger::default::*` | `otel_logger::default::*` |
+| `tracing_otel::logger::default::max_log_files()` | `otel_logger::LoggerFileAppender::default().max_log_files` (see [File retention](#file-retention)) |
+| Other `tracing_otel::logger::default` helpers | Corresponding functions in `otel_logger::default` |
 | Root or `logger::` environment helpers | Corresponding root functions in `otel_logger`, with `env` |
 | Root, `otel::`, or `logger::` `init_env_filter` | `otel_logger::init_env_filter`, or `otel_init::init_env_filter` with `subscriber` |
 | Root or `otel::` `OtelGuard`, `BoxLayer` | Root entries in `otel_logger`, or `otel_init` (`BoxLayer` needs `subscriber`) |
@@ -49,10 +50,7 @@ otel-init = { version = "0.34", features = ["subscriber"] }
 | Root or `otel::` `opentelemetry`, `opentelemetry_sdk`, `tracing_opentelemetry` | Direct crate imports, or existing `otel_init` re-exports |
 
 There is no `otel_http::http`, `otel_http::extract`, `otel_logger::logger`, or
-`otel_logger::otel` compatibility module. The public `default` module retains all
-nine helpers: `service_name`, `max_log_files`, `log_level`, `dir`,
-`filename_prefix`, `filename_suffix`, `span_events`, `rotation`, and
-`console_enabled`.
+`otel_logger::otel` compatibility module.
 
 `setup_tracing` and `init_layer` remain public, with unchanged signatures.
 `OtelGuard` and `BoxLayer` are explicitly re-exported by `otel-logger`;
@@ -70,10 +68,11 @@ unchanged by the split.
 
 ### File retention
 
-When file output is enabled, omitting `max_log_files` now keeps all rotated
-files. To retain the previous limit of five files including the current file,
-use `LoggerFileAppender::with_max_log_files(5)`, set `max_log_files` to `5` in
-the file appender configuration, or set `LOG_FILE_MAX_LOG_FILES=5`.
+The `default::max_log_files()` helper has been removed. The new default is
+`0`, so enabling file output without a limit keeps all rotated files.
+To keep the previous limit of five files including the current file, call
+`.with_max_log_files(5)` on the appender, set `max_log_files` to `5` in the
+file configuration, or set `LOG_FILE_MAX_LOG_FILES=5`.
 
 ## Native SDK resource configuration
 

@@ -34,7 +34,7 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ### Breaking Changes
 
-- The default `max_log_files` changed from `5` to `0` (unlimited). Set `LOG_FILE_MAX_LOG_FILES=5` or use `.with_max_log_files(5)` to keep the previous limit.
+- Remove `default::max_log_files()`. Read `LoggerFileAppender::default().max_log_files` for the new default of `0` (unlimited). Set `LOG_FILE_MAX_LOG_FILES=5` or use `.with_max_log_files(5)` to keep the previous limit.
 - Console and file output now share Logger's format, ANSI setting, span events, and global filter. File output no longer has independent formatting or severity settings.
 - Remove `LoggerFileAppender.level`, `.format`, `.ansi`, `merge_with_logger`, and `format_or_default`. Replace `LOG_FILE_LEVEL`, `LOG_FILE_FORMAT`, and `LOG_FILE_ANSI` with the shared `LOG_LEVEL` / `RUST_LOG`, `LOG_FORMAT`, and `LOG_ANSI`; removed file settings now return configuration errors.
 

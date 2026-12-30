@@ -85,7 +85,6 @@ fn file_appender_defaults_match_deserialization() {
     assert_eq!(file.filename_prefix, parsed.filename_prefix);
     assert_eq!(file.filename_suffix, parsed.filename_suffix);
     assert_eq!(file.max_log_files, parsed.max_log_files);
-    assert_eq!(file.max_log_files, super::default::max_log_files());
 }
 
 #[test]
