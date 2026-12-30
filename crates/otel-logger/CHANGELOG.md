@@ -6,6 +6,11 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ## [Unreleased]
 
+### Added
+
+- Use `LoggerFileAppender::default()` to override only the file settings you need. File output still requires `enable: true`.
+- Toggle OpenTelemetry logging with `Logger::with_otel_logs_enabled`.
+
 ### Tests
 
 - Check tracer shutdown after metric or log exporter setup fails and verify that disabled logs skip exporter setup.

@@ -4,7 +4,7 @@ use opentelemetry::KeyValue;
 use rstest::rstest;
 use tracing::Level;
 
-use super::{FmtSpan, Logger};
+use super::{FmtSpan, Logger, LoggerFileAppender};
 
 fn parse_events(input: &str) -> Result<FmtSpan, serde_json::Error> {
     serde_json::from_value::<Logger>(serde_json::json!({ "span_events": input }))
@@ -74,17 +74,45 @@ fn file_retention_defaults_only_when_omitted(#[case] input: &str, #[case] expect
 }
 
 #[test]
+fn file_appender_defaults_match_deserialization() {
+    let file = LoggerFileAppender::default();
+    let parsed: LoggerFileAppender = serde_json::from_str(r#"{"enable":false}"#).unwrap();
+
+    assert_eq!(file.enable, parsed.enable);
+    assert_eq!(file.non_blocking, parsed.non_blocking);
+    assert_eq!(file.rotation, parsed.rotation);
+    assert_eq!(file.dir, parsed.dir);
+    assert_eq!(file.filename_prefix, parsed.filename_prefix);
+    assert_eq!(file.filename_suffix, parsed.filename_suffix);
+    assert_eq!(file.max_log_files, parsed.max_log_files);
+}
+
+#[test]
 fn logger_builder() {
     let logger = Logger::new("test-service");
     assert!(logger.console_enabled);
+    assert!(!logger.otel_logs_enabled);
 
     let logger = logger
         .with_console_enabled(false)
+        .with_otel_logs_enabled(true)
+        .with_file_appender(Some(LoggerFileAppender {
+            enable: true,
+            ..Default::default()
+        }))
         .with_level(Level::DEBUG)
         .with_attributes(vec![KeyValue::new("test", "value")]);
 
     assert!(!logger.console_enabled);
+    assert!(logger.otel_logs_enabled);
+    assert!(logger.file_appender.as_ref().unwrap().enable);
     assert_eq!(logger.service_name, "test-service");
     assert_eq!(logger.level, Level::DEBUG);
     assert_eq!(logger.attributes, [KeyValue::new("test", "value")]);
+
+    let logger = logger
+        .with_otel_logs_enabled(false)
+        .with_file_appender(None);
+    assert!(!logger.otel_logs_enabled);
+    assert!(logger.file_appender.is_none());
 }

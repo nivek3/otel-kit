@@ -9,7 +9,7 @@ tracing subscriber.
 
 ```rust,no_run
 use tracing::Level;
-use otel_logger::{LogFormat, Logger};
+use otel_logger::{LogFormat, Logger, LoggerFileAppender};
 
 # fn run() -> anyhow::Result<()> {
 let _guard = Logger::new("payments-api")
@@ -17,10 +17,20 @@ let _guard = Logger::new("payments-api")
     .with_level(Level::INFO)
     .with_ansi(false)
     .with_console_enabled(true)
+    .with_otel_logs_enabled(true)
+    .with_file_appender(Some(LoggerFileAppender {
+        enable: true,
+        ..Default::default()
+    }))
     .init()?;
 # Ok(())
 # }
 ```
+
+The example enables file output with hourly rotation and a limit of five files
+in `./logs`. Set `enable: true` explicitly because `LoggerFileAppender::default()`
+leaves file output disabled. To export OpenTelemetry logs, also configure
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 `Logger::default()` uses instrumentation scope `otel_logger`, compact output,
 ANSI enabled, `INFO`, console output

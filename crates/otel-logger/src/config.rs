@@ -112,11 +112,14 @@ pub struct Logger {
 // LoggerFileAppender configuration
 // ============================================================================
 
-/// Configuration for file-based log appender.
+/// File logging is disabled by default. Set `enable` to `true` to write logs.
+///
+/// The default writer is blocking, rotates hourly, and keeps up to five files
+/// in `./logs`. Deserialized configurations must specify `enable` explicitly.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LoggerFileAppender {
-    /// Enable logger file appender
+    /// Whether to write logs to files.
     pub enable: bool,
 
     /// Enable write log to file non-blocking
@@ -143,6 +146,20 @@ pub struct LoggerFileAppender {
     /// Defaults to 5. Set to 0 to disable the file count limit.
     #[serde(default = "default::max_log_files")]
     pub max_log_files: usize,
+}
+
+impl Default for LoggerFileAppender {
+    fn default() -> Self {
+        Self {
+            enable: false,
+            non_blocking: false,
+            rotation: default::rotation(),
+            dir: None,
+            filename_prefix: None,
+            filename_suffix: None,
+            max_log_files: default::max_log_files(),
+        }
+    }
 }
 
 impl LoggerFileAppender {
@@ -248,7 +265,26 @@ impl Logger {
         self
     }
 
-    /// Set file appender configuration.
+    /// Enable or disable the OpenTelemetry log provider and tracing bridge.
+    /// Exporting logs requires an OTLP endpoint.
+    pub fn with_otel_logs_enabled(mut self, enabled: bool) -> Self {
+        self.otel_logs_enabled = enabled;
+        self
+    }
+
+    /// Configure file output or pass `None` to clear the configuration.
+    /// A file appender only writes logs when its `enable` flag is set.
+    ///
+    /// ```rust
+    /// use otel_logger::{Logger, LoggerFileAppender};
+    ///
+    /// let logger = Logger::new("payments-api")
+    ///     .with_otel_logs_enabled(true)
+    ///     .with_file_appender(Some(LoggerFileAppender {
+    ///         enable: true,
+    ///         ..Default::default()
+    ///     }));
+    /// ```
     pub fn with_file_appender(mut self, file_appender: Option<LoggerFileAppender>) -> Self {
         self.file_appender = file_appender;
         self
