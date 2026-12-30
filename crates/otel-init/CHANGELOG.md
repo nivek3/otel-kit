@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Append the metrics, tracing, and optional log layers directly to the supplied layer list, preserving their order.
 - Share provider shutdown order between explicit cleanup and dropping the guard.
 
 ### Fixed
