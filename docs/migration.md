@@ -1,5 +1,27 @@
 # Migration guide
 
+## Upgrading to 0.34.2
+
+This patch removes public APIs in `otel-http` and `otel-logger`.
+Projects using `"0.34"` can pick up these changes when updating their lockfile.
+
+| Previous `otel_http::fields` helper | Replacement |
+| --- | --- |
+| `extract_request_id` | `extract_request_request_id` |
+| `extract_request_id_from_headers` | `extract_header_request_id` |
+| `extract_field_from_headers` | `extract_single_header_text` |
+| `extract_url_scheme` | `extract_request_url_scheme` |
+
+The replacements, `extract_host` and `extract_user_agent` return a `Result`.
+Use `extract_host(req)?` to propagate errors or `extract_host(req).ok().flatten()`
+to omit invalid values. `extract_request_url_scheme` now returns an owned
+`String` when a scheme is present.
+
+Configure format, level and ANSI on `Logger`. Remove the corresponding
+`LoggerFileAppender` fields, calls to `merge_with_logger` and `format_or_default`,
+and the `LOG_FILE_FORMAT`, `LOG_FILE_LEVEL` and `LOG_FILE_ANSI` settings.
+Check [file retention](#file-retention) before upgrading.
+
 ## Splitting `tracing-otel`
 
 The upcoming release replaces `tracing-otel` with `otel-http` and `otel-logger`.

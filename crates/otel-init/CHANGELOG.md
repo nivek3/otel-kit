@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.34.2]
+
 ### Documentation
 
 - Show how to attach providers to `OtelGuard` as they initialize and when subscriber installation takes over shutdown.

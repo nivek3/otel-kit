@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.34.2]
+
 ### Tests
 
 - Report each failure class, event level and response body scenario separately with `rstest`.

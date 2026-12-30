@@ -6,6 +6,8 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ## [Unreleased]
 
+## [0.34.2]
+
 ### Added
 
 - Use `LoggerFileAppender::default()` to override only the file settings you need. File output still requires `enable: true`.

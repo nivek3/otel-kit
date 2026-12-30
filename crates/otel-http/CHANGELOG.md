@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.34.2]
+
+### Breaking Changes
+
+- In `fields`, replace `extract_request_id` with `extract_request_request_id`, `extract_request_id_from_headers` with `extract_header_request_id`, `extract_field_from_headers` with `extract_single_header_text`, and `extract_url_scheme` with `extract_request_url_scheme`.
+- Handle the new `Result` from these replacements and from `extract_host` and `extract_user_agent`. Invalid headers can now return errors.
+
 ### Added
 
 - Declare `error.type` on HTTP server spans so framework callbacks can record the failure category.
