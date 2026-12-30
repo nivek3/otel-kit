@@ -1,19 +1,12 @@
-//! # otel-init
+//! OpenTelemetry providers, optional OTLP export and shutdown with [`OtelGuard`].
 //!
-//! Build OpenTelemetry providers with OTLP export and manage their lifetime
-//! with [`OtelGuard`]. Enable the `subscriber` feature to install a global
-//! `tracing` subscriber with `init_tracing_subscriber`.
-//!
-//! For application logging, use `otel_logger::Logger::init` or
-//! `otel_logger::setup_tracing` for custom layers. Both handle cleanup if a
-//! later provider fails to initialize.
+//! Use [`get_resource`] and the provider initializers for direct SDK access.
+//! For console and file logging, see [`otel-logger`](https://docs.rs/otel-logger).
 //!
 //! ## Provider setup
 //!
-//! Attach each provider to the guard before starting the next fallible step.
-//! If a later initializer returns an error, `?` drops the guard and shuts down
-//! the providers already attached. Waiting until all three initializers succeed
-//! can leave globally registered providers running after an error.
+//! Attach each provider to the guard before the next fallible step. If a later
+//! initializer fails, `?` drops the guard and shuts down the providers it owns.
 //!
 //! ```rust,no_run
 //! use otel_init::{
@@ -34,9 +27,26 @@
 //! }
 //! ```
 //!
-//! Omit the last call to skip OpenTelemetry logs. This example sets up providers
-//! only. It does not install a `tracing` subscriber. Shutdown does not restore
-//! previous global registrations.
+//! Omit the last call to skip the log provider. Without an OTLP endpoint,
+//! providers stay local. Set `OTEL_EXPORTER_OTLP_ENDPOINT` for all signals or
+//! `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` for traces alone.
+//!
+//! ## W3C Trace Context
+//!
+//! [`init_tracer_provider`] registers the global tracer provider and W3C
+//! `TraceContextPropagator` even without export. Register a custom propagator
+//! **after** initialization. Dropping the guard does not restore previous globals.
+//!
+//! ## Subscriber setup
+//!
+//! Enable `subscriber` to pass your providers to `init_tracing_subscriber`.
+//! It installs the global `tracing` subscriber and returns its own guard.
+//! Keep only one guard per provider. If you build providers yourself, configure
+//! propagation separately.
+//!
+//! The subscriber's first argument names the instrumentation scope.
+//! Set `OTEL_SERVICE_NAME` or pass `service.name` to [`get_resource`] to name
+//! the service.
 
 mod guard;
 mod otel;

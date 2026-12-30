@@ -64,13 +64,13 @@ impl<B> OnResponse<B> for AxumOtelOnResponse {
         latency: std::time::Duration,
         span: &tracing::Span,
     ) {
-        let status = i64::from(response.status().as_u16());
-        span.record("http.response.status_code", status);
+        let status = response.status().as_u16();
+        span.record("http.response.status_code", i64::from(status));
 
         dyn_event!(
             self.level,
-            latency = latency.as_nanos() as f64 / 1_000_000.0,
-            http.response.status_code = status,
+            latency = %latency.as_millis(),
+            status = %status,
             "response"
         );
     }
