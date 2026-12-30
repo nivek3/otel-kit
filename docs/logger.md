@@ -9,18 +9,31 @@ tracing subscriber.
 
 ```rust,no_run
 use tracing::Level;
-use otel_logger::{LogFormat, Logger};
+use otel_logger::{LogFormat, Logger, LoggerFileAppender};
 
 # fn run() -> anyhow::Result<()> {
+let file = LoggerFileAppender {
+    enable: true,
+    ..Default::default()
+}
+.with_max_log_files(5);
+
 let _guard = Logger::new("payments-api")
     .with_format(LogFormat::Json)
     .with_level(Level::INFO)
     .with_ansi(false)
     .with_console_enabled(true)
+    .with_otel_logs_enabled(true)
+    .with_file_appender(Some(file))
     .init()?;
 # Ok(())
 # }
 ```
+
+The example enables hourly file rotation in `./logs` and explicitly keeps up
+to five files. Omit `.with_max_log_files(5)` or pass `0` for unlimited retention.
+File output still requires `enable: true`. To export OpenTelemetry logs, also configure
+`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 `Logger::default()` uses instrumentation scope `otel_logger`, compact output,
 ANSI enabled, `INFO`, console output
@@ -58,9 +71,9 @@ File settings use the `LOG_FILE` prefix:
 | `LOG_FILE_DIR` | Output directory |
 | `LOG_FILE_FILENAME_PREFIX` | Filename prefix |
 | `LOG_FILE_FILENAME_SUFFIX` | Filename suffix |
-| `LOG_FILE_MAX_LOG_FILES` | Maximum retained files, including the current file (default `5`) |
+| `LOG_FILE_MAX_LOG_FILES` | Maximum retained files, including the current file (default `0`, unlimited) |
 
-Set `LOG_FILE_MAX_LOG_FILES=0` to disable the file count limit. A limit of
+Set `LOG_FILE_MAX_LOG_FILES=5` to keep the previous five-file limit. A limit of
 `1` leaves room only for the current file. The rolling appender can remove
 matching files at startup, so a limit of `1` may discard the previous run’s logs.
 

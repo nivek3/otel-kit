@@ -112,11 +112,14 @@ pub struct Logger {
 // LoggerFileAppender configuration
 // ============================================================================
 
-/// Configuration for file-based log appender.
-#[derive(Debug, Clone, serde::Deserialize)]
+/// File logging is disabled by default. Set `enable` to `true` to write logs.
+///
+/// The default writer is blocking and rotates hourly in `./logs` without a
+/// file count limit. Deserialized configurations must specify `enable` explicitly.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LoggerFileAppender {
-    /// Enable logger file appender
+    /// Whether to write logs to files.
     pub enable: bool,
 
     /// Enable write log to file non-blocking
@@ -140,12 +143,19 @@ pub struct LoggerFileAppender {
     pub filename_suffix: Option<String>,
 
     /// Maximum number of matching log files, including the current file.
-    /// Defaults to 5. Set to 0 to disable the file count limit.
-    #[serde(default = "default::max_log_files")]
+    /// The default of 0 disables the file count limit.
+    #[serde(default)]
     pub max_log_files: usize,
 }
 
 impl LoggerFileAppender {
+    /// Limit the number of matching files, including the current file.
+    /// Pass 0 to remove the limit. This leaves the `enable` flag unchanged.
+    pub fn with_max_log_files(mut self, max_log_files: usize) -> Self {
+        self.max_log_files = max_log_files;
+        self
+    }
+
     /// Get directory or default value
     pub fn dir_or_default(&self) -> String {
         self.dir.clone().unwrap_or_else(default::dir)
@@ -248,7 +258,29 @@ impl Logger {
         self
     }
 
-    /// Set file appender configuration.
+    /// Enable or disable the OpenTelemetry log provider and tracing bridge.
+    /// Exporting logs requires an OTLP endpoint.
+    pub fn with_otel_logs_enabled(mut self, enabled: bool) -> Self {
+        self.otel_logs_enabled = enabled;
+        self
+    }
+
+    /// Configure file output or pass `None` to clear the configuration.
+    /// A file appender only writes logs when its `enable` flag is set.
+    ///
+    /// ```rust
+    /// use otel_logger::{Logger, LoggerFileAppender};
+    ///
+    /// let file = LoggerFileAppender {
+    ///     enable: true,
+    ///     ..Default::default()
+    /// }
+    /// .with_max_log_files(5);
+    ///
+    /// let logger = Logger::new("payments-api")
+    ///     .with_otel_logs_enabled(true)
+    ///     .with_file_appender(Some(file));
+    /// ```
     pub fn with_file_appender(mut self, file_appender: Option<LoggerFileAppender>) -> Self {
         self.file_appender = file_appender;
         self

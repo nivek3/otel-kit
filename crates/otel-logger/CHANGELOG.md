@@ -6,6 +6,12 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ## [Unreleased]
 
+### Added
+
+- Use `LoggerFileAppender::default()` to override only the file settings you need. File output still requires `enable: true`.
+- Set a file count limit with `LoggerFileAppender::with_max_log_files`.
+- Toggle OpenTelemetry logging with `Logger::with_otel_logs_enabled`.
+
 ### Tests
 
 - Check tracer shutdown after metric or log exporter setup fails and verify that disabled logs skip exporter setup.
@@ -16,10 +22,6 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 - Select Compact, Pretty, or JSON directly in `init_layer` and reuse the existing `BoxLayer` return type.
 - Match span event names directly while retaining both `FMT::` and `FmtSpan::` spellings.
-
-### Documentation
-
-- Clarify the default file retention limit and how to disable it.
 
 ### Fixed
 
@@ -32,6 +34,7 @@ Versions through `0.34.0` below were published under those predecessor names;
 
 ### Breaking Changes
 
+- Remove `default::max_log_files()`. Read `LoggerFileAppender::default().max_log_files` for the new default of `0` (unlimited). Set `LOG_FILE_MAX_LOG_FILES=5` or use `.with_max_log_files(5)` to keep the previous limit.
 - Console and file output now share Logger's format, ANSI setting, span events, and global filter. File output no longer has independent formatting or severity settings.
 - Remove `LoggerFileAppender.level`, `.format`, `.ansi`, `merge_with_logger`, and `format_or_default`. Replace `LOG_FILE_LEVEL`, `LOG_FILE_FORMAT`, and `LOG_FILE_ANSI` with the shared `LOG_LEVEL` / `RUST_LOG`, `LOG_FORMAT`, and `LOG_ANSI`; removed file settings now return configuration errors.
 

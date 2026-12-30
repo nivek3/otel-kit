@@ -20,7 +20,9 @@ fn file_env_child() {
     if case == "default" {
         let logger = init_logger_from_env(None).unwrap();
         assert_eq!(logger.format, LogFormat::Json);
-        assert!(logger.file_appender.unwrap().enable);
+        let file = logger.file_appender.unwrap();
+        assert!(file.enable);
+        assert_eq!(file.max_log_files, 0);
     } else {
         let result = Logger::from_env(Some("OTEL_KIT_CONFIG_TEST"));
         match case.as_str() {

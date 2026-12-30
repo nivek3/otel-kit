@@ -100,11 +100,6 @@ pub mod default {
         env!("CARGO_CRATE_NAME").to_string()
     }
 
-    /// Returns the default maximum number of retained log files: 5.
-    pub fn max_log_files() -> usize {
-        5
-    }
-
     /// Returns the default minimum log level: `INFO`.
     pub fn log_level() -> Level {
         Level::INFO
