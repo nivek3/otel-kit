@@ -4,6 +4,7 @@ use anyhow::Result;
 use axum::{
     Json, Router,
     extract::{Path, State},
+    http::StatusCode,
     routing::{get, post},
 };
 use otel_logger::Logger;
@@ -46,15 +47,12 @@ async fn get_articles(State(state): State<AppState>) -> Json<Vec<Article>> {
 async fn get_article(
     State(state): State<AppState>,
     Path(id): Path<u64>,
-) -> Result<Json<Article>, (axum::http::StatusCode, String)> {
+) -> Result<Json<Article>, (StatusCode, String)> {
     let articles = state.articles.read().await;
     let article = articles.iter().find(|a| a.id == id);
     match article {
         Some(article) => Ok(Json(article.clone())),
-        None => Err((
-            axum::http::StatusCode::NOT_FOUND,
-            "Article not found".to_string(),
-        )),
+        None => Err((StatusCode::NOT_FOUND, "Article not found".to_string())),
     }
 }
 
@@ -62,29 +60,11 @@ async fn get_article(
 async fn get_articles_by_author(
     State(state): State<AppState>,
     Path(author_id): Path<u64>,
-) -> Result<Json<Vec<Article>>, (axum::http::StatusCode, String)> {
+) -> Result<Json<Vec<Article>>, (StatusCode, String)> {
     let base_url =
         std::env::var("USERS_SERVICE_URL").unwrap_or_else(|_| "http://localhost:8081".to_string());
-    // First verify that the author exists by calling the users service
-    let user_url = format!("{base_url}/users/{author_id}");
-    match state.http_client.get(&user_url).send().await {
-        Ok(response) => {
-            if !response.status().is_success() {
-                return Err((
-                    axum::http::StatusCode::NOT_FOUND,
-                    format!("Author with id {author_id} not found"),
-                ));
-            }
-        }
-        Err(e) => {
-            return Err((
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Failed to verify author: {e}"),
-            ));
-        }
-    }
+    ensure_author_exists(&state.http_client, &base_url, author_id).await?;
 
-    // If we get here, the author exists, so we can return their articles
     let articles = state.articles.read().await;
     let author_articles: Vec<Article> = articles
         .iter()
@@ -92,6 +72,29 @@ async fn get_articles_by_author(
         .cloned()
         .collect();
     Ok(Json(author_articles))
+}
+
+async fn ensure_author_exists(
+    client: &ClientWithMiddleware,
+    base_url: &str,
+    author_id: u64,
+) -> Result<(), (StatusCode, String)> {
+    let url = format!("{base_url}/users/{author_id}");
+    let status = match client.get(url).send().await {
+        Ok(res) if res.status().is_success() => return Ok(()),
+        Ok(res) if res.status() == StatusCode::NOT_FOUND => {
+            return Err((
+                StatusCode::NOT_FOUND,
+                format!("Author with id {author_id} not found"),
+            ));
+        }
+        Err(err) if err.is_builder() => {
+            tracing::error!("Failed to build Users service request");
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+        _ => StatusCode::BAD_GATEWAY,
+    };
+    Err((status, "Failed to verify author".into()))
 }
 
 #[tracing::instrument(skip(state, payload))]

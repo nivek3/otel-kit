@@ -17,7 +17,39 @@ use tracing::{Instrument as _, instrument::WithSubscriber as _};
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 use tracing_subscriber::layer::SubscriberExt as _;
 
-use super::build_http_client;
+use super::{build_http_client, ensure_author_exists};
+
+#[tokio::test]
+async fn author_lookup_distinguishes_missing_users_from_failures() {
+    let app = Router::new()
+        .route("/users/1", get(|| async { StatusCode::NOT_FOUND }))
+        .route("/users/2", get(|| async { StatusCode::FORBIDDEN }))
+        .route(
+            "/users/3",
+            get(|| async { StatusCode::SERVICE_UNAVAILABLE }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let client = Client::builder().no_proxy().build().unwrap().into();
+    let lookup = |id| ensure_author_exists(&client, &url, id);
+
+    assert_eq!(
+        lookup(1).await,
+        Err((StatusCode::NOT_FOUND, "Author with id 1 not found".into()))
+    );
+    let unavailable = Err((StatusCode::BAD_GATEWAY, "Failed to verify author".into()));
+    assert_eq!(lookup(2).await, unavailable);
+    assert_eq!(lookup(3).await, unavailable);
+    assert_eq!(
+        ensure_author_exists(&client, "bad-url", 1).await,
+        Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to verify author".into()
+        ))
+    );
+    server.abort();
+}
 
 #[tokio::test(flavor = "current_thread")]
 async fn propagation_is_omitted_without_context_or_when_disabled() {
@@ -124,13 +156,10 @@ async fn assert_client_context_is_propagated_across_retries(sampled: bool) {
         let parent_span_context = parent.context().span().span_context().clone();
         assert_eq!(parent_span_context.is_sampled(), sampled);
         let client = build_http_client(Client::builder().no_proxy().build().unwrap());
-        let response = client
-            .get(format!("http://{address}/users/1"))
-            .send()
+        ensure_author_exists(&client, &format!("http://{address}"), 1)
             .instrument(parent)
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
         parent_span_context
     }
     .with_subscriber(subscriber)
