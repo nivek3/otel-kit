@@ -23,7 +23,7 @@ use tracing::{Instrument as _, instrument::WithSubscriber as _};
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 use tracing_subscriber::layer::SubscriberExt as _;
 
-use super::{build_http_client, ensure_author_exists};
+use super::{UsersClient, build_http_client};
 
 fn only_client_span(spans: &[SpanData]) -> &SpanData {
     let mut clients = spans.iter().filter(|s| s.span_kind == SpanKind::Client);
@@ -45,7 +45,8 @@ async fn author_lookup_timeout_marks_the_client_span_as_failed() {
     let subscriber = tracing_subscriber::registry()
         .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("timeout-test")));
 
-    let lookup = ensure_author_exists(&client, &url, 1).with_subscriber(subscriber);
+    let users = UsersClient::new(&url, client);
+    let lookup = users.ensure_author_exists(1).with_subscriber(subscriber);
     let start = Instant::now();
     let result = timeout(Duration::from_secs(11), lookup)
         .await
@@ -63,6 +64,7 @@ async fn author_lookup_timeout_marks_the_client_span_as_failed() {
 #[tokio::test]
 async fn author_lookup_distinguishes_missing_users_from_failures() {
     let app = Router::new()
+        .route("/users/0", get(|| async { StatusCode::OK }))
         .route("/users/1", get(|| async { StatusCode::NOT_FOUND }))
         .route("/users/2", get(|| async { StatusCode::FORBIDDEN }))
         .route(
@@ -71,11 +73,13 @@ async fn author_lookup_distinguishes_missing_users_from_failures() {
         )
         .route("/users/4", get(|| async { StatusCode::GATEWAY_TIMEOUT }));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
+    let url = format!("http://{}/", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = Client::builder().no_proxy().build().unwrap().into();
-    let lookup = |id| ensure_author_exists(&client, &url, id);
+    let users = UsersClient::new(&url, client);
+    let lookup = |id| users.ensure_author_exists(id);
 
+    assert_eq!(lookup(0).await, Ok(()));
     assert_eq!(
         lookup(1).await,
         Err((StatusCode::NOT_FOUND, "Author with id 1 not found".into()))
@@ -85,7 +89,9 @@ async fn author_lookup_distinguishes_missing_users_from_failures() {
     assert_eq!(lookup(3).await, unavailable);
     assert_eq!(lookup(4).await, unavailable);
     assert_eq!(
-        ensure_author_exists(&client, "bad-url", 1).await,
+        UsersClient::new("bad-url", users.client)
+            .ensure_author_exists(1)
+            .await,
         Err((
             StatusCode::INTERNAL_SERVER_ERROR,
             "Failed to verify author".into()
@@ -199,7 +205,9 @@ async fn assert_client_context_is_propagated_across_retries(sampled: bool) {
         let parent_span_context = parent.context().span().span_context().clone();
         assert_eq!(parent_span_context.is_sampled(), sampled);
         let client = build_http_client(Client::builder().no_proxy().build().unwrap());
-        ensure_author_exists(&client, &format!("http://{address}"), 1)
+        let users = UsersClient::new(&format!("http://{address}"), client);
+        users
+            .ensure_author_exists(1)
             .instrument(parent)
             .await
             .unwrap();

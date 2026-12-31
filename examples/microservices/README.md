@@ -2,7 +2,7 @@
 
 A request to `GET /articles/author/{author_id}` makes Articles call
 `GET /users/{id}` on Users. Both services use `axum-otel` for incoming
-requests. The [Articles client](articles/src/main.rs) uses `reqwest-tracing`
+requests. The [Articles client](articles/src/users/mod.rs) uses `reqwest-tracing`
 to inject `traceparent` and `tracestate` into the outgoing request.
 
 ## Run from source
@@ -18,8 +18,8 @@ OTEL_SERVICE_NAME=users cargo run -p users-service
 OTEL_SERVICE_NAME=articles cargo run -p articles-service
 ```
 
-Articles uses `http://localhost:8081` for Users by default. Set
-`USERS_SERVICE_URL` to change it. For optional trace export, set the
+Articles reads `USERS_SERVICE_URL` once at startup. It defaults to
+`http://localhost:8081` and accepts a trailing slash. For optional trace export, set the
 [OTLP variables](../../docs/otlp.md) in both terminals before startup.
 
 ## Verify propagation
