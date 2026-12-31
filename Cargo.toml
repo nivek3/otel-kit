@@ -14,7 +14,7 @@ resolver = "2"
 
 [workspace.package]
 rust-version = "1.96.0"
-version = "0.34.2"
+version = "0.35.0"
 authors = ["nivek <h49987180@gmail.com>"]
 edition = "2024"
 license = "MIT/Apache-2.0"
@@ -35,11 +35,11 @@ categories = ["asynchronous"]
 
 [workspace.dependencies]
 # workspace crates
-axum-otel = { path = "crates/axum-otel", version = "0.34.2" }
-axum-shutdown = { path = "crates/axum-shutdown", version = "0.34.2" }
-otel-init = { path = "crates/otel-init", version = "0.34.2" }
-otel-http = { path = "crates/otel-http", version = "0.34.2" }
-otel-logger = { path = "crates/otel-logger", version = "0.34.2" }
+axum-otel = { path = "crates/axum-otel", version = "0.35.0" }
+axum-shutdown = { path = "crates/axum-shutdown", version = "0.35.0" }
+otel-init = { path = "crates/otel-init", version = "0.35.0" }
+otel-http = { path = "crates/otel-http", version = "0.35.0" }
+otel-logger = { path = "crates/otel-logger", version = "0.35.0" }
 
 # external crates
 anyhow = "1.0"
