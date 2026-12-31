@@ -6,6 +6,10 @@ Versions through `0.34.0` were published under those names.
 
 ## [Unreleased]
 
+### Changed
+
+- Ignoring a `LoggerGuard` now triggers `unused_must_use`. Keep the guard alive to prevent early provider shutdown and loss of buffered logs. Builds that deny this warning will fail if the guard is ignored.
+
 ## [0.34.2]
 
 ### Breaking Changes

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Ignoring an `OtelGuard` now triggers `unused_must_use`. Keep the guard alive to prevent early provider shutdown. Builds that deny this warning will fail if the guard is ignored.
+
 ## [0.34.2]
 
 ### Changed

@@ -10,6 +10,8 @@ use tracing::warn;
 /// Attach each provider as soon as it is built. If a later step returns early
 /// with `?`, the guard shuts down the providers it already holds. Keep the
 /// guard alive for as long as the application uses those providers.
+/// Bind it to a name such as `_guard`. Using `let _ = ...` drops it immediately
+/// without triggering `unused_must_use`.
 ///
 /// Set each provider only once. Replacing one drops the previous handle
 /// without explicitly shutting it down. Other handles can keep it alive.
@@ -26,6 +28,7 @@ use tracing::warn;
 /// let guard = OtelGuard::new(None, None, None);
 /// let _duplicate = guard.clone();
 /// ```
+#[must_use = "keep this guard alive to prevent early provider shutdown"]
 #[derive(Debug)]
 pub struct OtelGuard {
     tracer_provider: Option<SdkTracerProvider>,

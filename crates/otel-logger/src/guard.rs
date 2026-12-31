@@ -9,6 +9,8 @@ use otel_init::OtelGuard;
 ///
 /// Keep this guard alive for as long as logging is needed. Dropping it performs automatic
 /// cleanup, or call [`Self::shutdown`] to handle OpenTelemetry shutdown errors explicitly.
+/// Bind it to a name such as `_guard`. Using `let _ = ...` drops it immediately
+/// without triggering `unused_must_use`.
 ///
 /// # Examples
 ///
@@ -23,6 +25,7 @@ use otel_init::OtelGuard;
 /// # Ok(())
 /// # }
 /// ```
+#[must_use = "keep this guard alive to prevent early provider shutdown and loss of buffered logs"]
 #[derive(Debug)]
 pub struct LoggerGuard {
     // Field order is intentional: Rust drops fields in declaration order. Keep the provider
