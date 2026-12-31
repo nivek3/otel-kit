@@ -69,17 +69,23 @@ impl OtelGuard {
         self
     }
 
-    /// Attempt to shut down every attached provider and return any errors together.
+    /// Shuts down each attached provider, continuing after individual failures.
+    ///
+    /// # Errors
+    ///
+    /// Returns one error listing each failed provider and its shutdown error.
     pub fn shutdown(mut self) -> Result<()> {
         let mut errors = Vec::new();
-        self.shutdown_providers(|_, err| errors.push(err));
+        self.shutdown_providers(|provider, err| {
+            errors.push(format!("{provider} ({err:?})"));
+        });
 
-        match errors.is_empty() {
-            true => Ok(()),
-            false => Err(anyhow::anyhow!(
-                "Failed to shutdown some providers: {errors:?}"
-            )),
-        }
+        anyhow::ensure!(
+            errors.is_empty(),
+            "Failed to shut down {}",
+            errors.join("; ")
+        );
+        Ok(())
     }
 
     fn shutdown_providers(&mut self, mut on_error: impl FnMut(&'static str, OTelSdkError)) {
@@ -104,7 +110,7 @@ impl OtelGuard {
 impl Drop for OtelGuard {
     fn drop(&mut self) {
         self.shutdown_providers(|provider, err| {
-            warn!("Failed to shutdown {provider} provider: {err:?}");
+            warn!("Failed to shut down {provider} provider: {err:?}");
         });
     }
 }
@@ -171,7 +177,7 @@ mod tests {
         let guard = closed_guard().with_logger_provider(logger.clone());
         assert_eq!(
             guard.shutdown().unwrap_err().to_string(),
-            "Failed to shutdown some providers: [AlreadyShutdown, AlreadyShutdown]"
+            "Failed to shut down tracer (AlreadyShutdown); meter (AlreadyShutdown)"
         );
         assert!(matches!(
             logger.shutdown(),
@@ -243,7 +249,7 @@ mod tests {
         assert_eq!(
             *warnings.0.lock().unwrap(),
             ["tracer", "meter", "logger"]
-                .map(|name| format!("Failed to shutdown {name} provider: AlreadyShutdown"))
+                .map(|name| format!("Failed to shut down {name} provider: AlreadyShutdown"))
         );
     }
 }
