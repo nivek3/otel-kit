@@ -22,7 +22,7 @@ otel-http = { workspace = true, features = ["macros", "span"] }
 http-body-util = { workspace = true }
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
 rstest = { workspace = true }
-tokio = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tower = { workspace = true }
 tracing-opentelemetry = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["registry"] }

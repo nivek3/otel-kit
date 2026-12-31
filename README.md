@@ -11,6 +11,7 @@ Distributed tracing for Axum and OpenTelemetry setup for Rust applications.
 | Crate | Use it for |
 | --- | --- |
 | [`axum-otel`](crates/axum-otel/README.md) | Axum request spans, route templates, response logs and failure handling |
+| [`axum-shutdown`](crates/axum-shutdown/README.md) | Graceful shutdown on Ctrl+C and Unix SIGTERM, independent of OpenTelemetry |
 | [`otel-http`](crates/otel-http/README.md) | HTTP fields, context propagation and server spans for any framework |
 | [`otel-logger`](crates/otel-logger/README.md) | Console and file logging, a global subscriber and OpenTelemetry providers |
 | [`otel-init`](crates/otel-init/README.md) | Building providers and managing their lifetime yourself |

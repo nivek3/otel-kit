@@ -1,0 +1,28 @@
+[package]
+name = "axum-shutdown-examples"
+publish = false
+default-run = "shutdown"
+version.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "shutdown"
+path = "shutdown.rs"
+
+[[bin]]
+name = "tls"
+path = "tls.rs"
+
+[dependencies]
+axum-shutdown = { workspace = true }
+anyhow = { workspace = true }
+axum = { workspace = true }
+axum-server = { version = "0.9.2", features = ["tls-rustls"] }
+deadpool-redis = "0.22"
+otel-logger = { workspace = true }
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "sqlite"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tracing = { workspace = true }

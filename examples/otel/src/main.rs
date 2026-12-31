@@ -30,7 +30,7 @@ async fn health() -> &'static str {
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
 
-    let _guard = otel_logger::init_logging_from_env(None)?;
+    let guard = otel_logger::init_logging_from_env(None)?;
 
     // Setup Axum router and server
     let app = Router::new()
@@ -43,13 +43,15 @@ async fn main() -> Result<()> {
         )
         .route("/health", get(health)); // Registered outside the tracing and request ID layers.
 
+    let shutdown = axum_shutdown::signal()?;
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
     info!("Server is running on http://0.0.0.0:8080");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown)
     .await?;
 
-    Ok(())
+    guard.shutdown()
 }
