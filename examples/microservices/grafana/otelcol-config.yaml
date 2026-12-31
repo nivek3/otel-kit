@@ -1,0 +1,77 @@
+# Replaces the entire Collector config from grafana/otel-lgtm:0.11.10.
+# Compare with the upstream config when upgrading the image.
+# Only the logs pipeline formats HTTP responses.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          allowed_origins: ["http://*"]
+  prometheus/collector:
+    config:
+      scrape_configs:
+        - job_name: opentelemetry-collector
+          scrape_interval: 1s
+          static_configs:
+            - targets: ["127.0.0.1:8888"]
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+    path: /ready
+
+processors:
+  transform/http_access:
+    error_mode: ignore
+    log_statements:
+      - conditions:
+          - >-
+            scope.name == "axum_otel::on_response" and log.body == "response" and
+            log.attributes["http.request.method"] != nil and log.attributes["url.path"] != nil and
+            log.attributes["status"] != nil and log.attributes["latency"] != nil
+        statements:
+          - set(log.attributes["log.record.original"], log.body) where log.attributes["log.record.original"] == nil
+          - >-
+            set(log.body, Format("%s %s %v %vms", [
+              log.attributes["http.request.method"], log.attributes["url.path"],
+              log.attributes["status"], log.attributes["latency"]
+            ]))
+          # Loki can deduplicate identical lines at the same timestamp even when metadata differs.
+          - >-
+            set(log.body, Format("%s request_id=%s", [log.body, log.attributes["request_id"]]))
+            where log.attributes["request_id"] != nil and log.attributes["request_id"] != ""
+  batch:
+
+exporters:
+  otlphttp/metrics:
+    endpoint: http://127.0.0.1:9090/api/v1/otlp
+  otlphttp/traces:
+    endpoint: http://127.0.0.1:4418
+  otlphttp/logs:
+    endpoint: http://127.0.0.1:3100/otlp
+  otlp/profiles:
+    endpoint: http://127.0.0.1:4040
+    tls:
+      insecure: true
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/traces]
+    metrics:
+      receivers: [otlp, prometheus/collector]
+      processors: [batch]
+      exporters: [otlphttp/metrics]
+    logs:
+      receivers: [otlp]
+      processors: [transform/http_access, batch]
+      exporters: [otlphttp/logs]
+    profiles:
+      receivers: [otlp]
+      exporters: [otlp/profiles]

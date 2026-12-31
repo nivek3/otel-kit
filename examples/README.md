@@ -7,6 +7,7 @@ local `.env` if present. OTLP export is optional.
 | --- | --- |
 | [Single Axum service](otel/README.md) | Send a request to `/hello` and inspect the request ID and trace ID. |
 | [Articles and Users](microservices/README.md) | Follow one trace across a `reqwest` call between two services. |
+| [Grafana dashboard](microservices/README.md#grafana-demo) | Generate traffic with k6, inspect HTTP metrics and follow a trace to its logs. |
 | [Graceful shutdown](shutdown/README.md) | Drain SQLite writes, optionally check Redis or stop HTTP and HTTPS together. |
 
 The three tracing services record the socket peer's IP in `client.address`. Behind a

@@ -41,6 +41,18 @@ incoming traces from `traceparent` and `tracestate` even when OTLP export is off
 To add tracing to an existing service, see the
 [`axum-otel` quick start](crates/axum-otel/README.md#quick-start).
 
+## See it in action
+
+[Run the Grafana demo with k6](examples/microservices/README.md#grafana-demo)
+to follow an author lookup from Articles to Users. In Grafana Explore,
+the same trace ID connects both response logs in Loki (left) to the
+request waterfall in Tempo (right).
+
+![Loki shows two HTTP 200 responses alongside the Tempo trace from Articles to Users](images/loki-tempo.png)
+
+To run the observability components separately and monitor Docker hosts
+and containers, see [DockOTLP](https://github.com/nivek3/dockotlp).
+
 ## Guides
 
 - [Trace a request across two services](examples/microservices/README.md)

@@ -82,6 +82,24 @@ The standalone callbacks keep their original defaults of TRACE for
 `AxumOtelOnFailure`. Replacing a callback also replaces the fields or status
 it records. Enable the request span level in your subscriber filter.
 
+## Structured response logs
+
+At response headers, `trace_layer()` emits an INFO event named `response` with
+`status` and `latency`. The method, path, route template and request ID belong
+to the request span.
+
+With `otel-logger`, JSON places event fields at the top level and span fields
+under `span` and `spans`. Compact text prints both on one line. Pretty text
+prints span context on separate lines.
+
+OTLP log export is independent of the console and file format.
+`otel-init` copies `http.request.method`, `url.path`, `http.route` and `request_id`
+from active tracing spans to exported logs. The
+[Grafana demo](https://github.com/nivek3/otel-kit/tree/main/examples/microservices#grafana-demo)
+uses a Collector transform to format the log body before writing it to Loki.
+Loki exposes the fields and the original `response` message as structured
+metadata. This transform only applies to the demo.
+
 ## Failure handling
 
 When headers are available, `AxumOtelOnResponse` records the same integer status

@@ -39,6 +39,7 @@ dependencies = [
  "anyhow",
  "axum",
  "axum-otel",
+ "axum-otel-metrics",
  "axum-shutdown",
  "dotenvy",
  "http",
@@ -200,6 +201,21 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
+]
+
+[[package]]
+name = "axum-otel-metrics"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5177a7bf1a4140445f9918582834fda43bd7c24683442cbce51bf3789ea4129f"
+dependencies = [
+ "axum",
+ "bytes",
+ "http-body",
+ "opentelemetry",
+ "opentelemetry-semantic-conventions",
+ "pin-project-lite",
+ "tower",
 ]
 
 [[package]]
@@ -824,9 +840,9 @@ dependencies = [
 
 [[package]]
 name = "http-body"
-version = "1.0.1"
+version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1efedce1fb8e6913f23e0c92de8e62cd5b772a67e7b3946df930a62566c93184"
+checksum = "ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c"
 dependencies = [
  "bytes",
  "http",
@@ -1385,6 +1401,12 @@ dependencies = [
  "tonic",
  "tonic-prost",
 ]
+
+[[package]]
+name = "opentelemetry-semantic-conventions"
+version = "0.33.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a3cf639fefd3e852869114f9925b578da6dd8e99281a2089bb0e773ead46962"
 
 [[package]]
 name = "opentelemetry_sdk"
@@ -2814,6 +2836,7 @@ dependencies = [
  "anyhow",
  "axum",
  "axum-otel",
+ "axum-otel-metrics",
  "axum-shutdown",
  "dotenvy",
  "otel-logger",
