@@ -23,7 +23,7 @@ subscriber = ["dep:tracing-subscriber", "dep:opentelemetry-appender-tracing"]
 anyhow = { workspace = true }
 
 opentelemetry = { workspace = true }
-opentelemetry-appender-tracing = { workspace = true, optional = true }
+opentelemetry-appender-tracing = { workspace = true, optional = true, features = ["experimental_span_attributes"] }
 opentelemetry-otlp = { workspace = true, features = [
     "grpc-tonic",
     "http-json",
@@ -39,5 +39,6 @@ tracing-opentelemetry = { workspace = true }
 tracing-subscriber = { workspace = true, optional = true }
 
 [dev-dependencies]
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 rstest = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

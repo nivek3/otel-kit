@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- With a log provider, exported logs now inherit `http.request.method`, `url.path`, `http.route` and `request_id` from active tracing spans by default.
 - Ignoring an `OtelGuard` now triggers `unused_must_use`. Keep the guard alive to prevent early provider shutdown. Builds that deny this warning will fail if the guard is ignored.
 
 ### Fixed

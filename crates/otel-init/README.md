@@ -68,6 +68,11 @@ Enable `otel-init`'s `subscriber` feature and add `tracing = "0.1"` and
 directly to `init_tracing_subscriber` and keep the returned guard alive.
 Only one guard should own each provider.
 
+With a log provider, exported logs inherit `http.request.method`, `url.path`,
+`http.route` and `request_id` from active tracing spans when present.
+The bridge uses the appender's experimental `with_tracing_span_attributes`
+API with a fixed allowlist. Console and file formatting are unchanged.
+
 ```rust,no_run
 use otel_init::{
     OtelGuard, init_env_filter, init_tracing_subscriber,
