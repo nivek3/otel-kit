@@ -1,0 +1,19 @@
+[package]
+name = "axum-shutdown"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+categories.workspace = true
+description = "Graceful shutdown signals for Axum servers running on Tokio."
+readme = "README.md"
+keywords = ["axum", "tokio", "shutdown", "signal"]
+
+[dependencies]
+tokio = { workspace = true, features = ["macros", "rt", "signal"] }
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true, features = ["net"] }

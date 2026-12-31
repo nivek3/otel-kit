@@ -1,6 +1,6 @@
 # Crates
 
-`otel-kit` is the repository for four crates, not an all-inclusive package.
+Choose the crates your application needs.
 
 | Crate | Responsibility | Use it when |
 | --- | --- | --- |
@@ -8,11 +8,13 @@
 | `otel-http` | Shared inbound HTTP server spans, fields, context propagation, and dynamic macros | You need framework-independent HTTP helpers |
 | `otel-logger` | Application logging and bootstrap for one process | You want the opinionated `Logger` facade |
 | `axum-otel` | Axum request tracing and failure classification | You need inbound Axum request spans |
+| `axum-shutdown` | Ctrl+C and Unix SIGTERM | You want Axum to finish active requests before exiting |
 
 The dependency direction is:
 
 ```text
 axum-otel -> otel-http
+axum-shutdown -> tokio
 applications -> otel-logger -> otel-init
 ```
 
@@ -21,6 +23,10 @@ applications -> otel-logger -> otel-init
 can combine the crates or supply their own subscriber.
 
 ## Public entry points
+
+### `axum-shutdown`
+
+- [`signal()`](axum.md#graceful-shutdown) registers shutdown handlers and returns a future for Axum.
 
 ### `otel-init`
 

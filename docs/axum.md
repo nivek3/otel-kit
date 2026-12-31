@@ -25,6 +25,42 @@ async fn main() -> anyhow::Result<()> {
 }
 ```
 
+## Graceful shutdown
+
+Call `axum_shutdown::signal()?` inside the Tokio runtime. Keep database and
+Redis pool handles outside the router and pass clones into Axum state.
+In-flight requests may still need these pools after the signal arrives.
+
+Run `cargo run -p axum-shutdown-examples` and call
+`curl http://127.0.0.1:3000/slow` from another terminal. Press Ctrl+C in
+the server terminal during the delay. A worker drains the queue after the
+last handler drops its sender. The example uses in-memory SQLite and pings
+Redis only when `REDIS_URL` is set.
+
+For HTTPS, use the same signal to call `control.graceful_shutdown(...)` on
+an `axum_server::Control` shared by the HTTP and HTTPS listeners. See the
+[TLS demo](https://github.com/nivek3/otel-kit/tree/main/examples/shutdown#tls-and-http-redirects)
+for certificate setup and a redirect test.
+
+For independent background workers, pass a clone of a Tokio `watch::Receiver<bool>` to
+each worker before serving. Start the channel at `false`. When it changes to
+`true`, stop taking new jobs and finish the current job. The server can notify
+those workers as soon as the signal arrives.
+
+```rust,ignore
+let server_result = axum::serve(listener, app)
+    .with_graceful_shutdown(async move {
+        shutdown.await;
+        stop_tx.send_replace(true);
+    })
+    .await;
+```
+
+Await the workers' task handles before closing either pool. If a worker
+consumes jobs submitted by HTTP handlers, let those handlers finish sending
+jobs before closing and draining the queue. Set timeouts for long requests
+and blocking reads so shutdown can complete.
+
 ## Migrating from manual callbacks
 
 Replace `TraceLayer::new_for_http()` and the three standard Axum callbacks

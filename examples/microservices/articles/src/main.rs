@@ -146,7 +146,7 @@ fn build_http_client(client: reqwest::Client) -> ClientWithMiddleware {
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
-    let _guard = otel_logger::init_logging_from_env(None)?;
+    let guard = otel_logger::init_logging_from_env(None)?;
 
     let state = AppState {
         articles: Arc::new(tokio::sync::RwLock::new(Vec::new())),
@@ -166,15 +166,17 @@ async fn main() -> Result<()> {
         )
         .with_state(state);
 
+    let shutdown = axum_shutdown::signal()?;
     let listener = TcpListener::bind("0.0.0.0:8082").await?;
     tracing::info!("Articles service listening on 0.0.0.0:8082");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown)
     .await?;
 
-    Ok(())
+    guard.shutdown()
 }
 
 #[cfg(test)]

@@ -71,7 +71,7 @@ async fn create_user(State(state): State<AppState>, Json(payload): Json<CreateUs
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv::dotenv().ok();
-    let _guard = otel_logger::init_logging_from_env(None)?;
+    let guard = otel_logger::init_logging_from_env(None)?;
 
     let state = AppState {
         users: Arc::new(tokio::sync::RwLock::new(Vec::new())),
@@ -90,13 +90,15 @@ async fn main() -> Result<()> {
         .route("/health", get(health)) // Registered outside the tracing and request ID layers.
         .with_state(state);
 
+    let shutdown = axum_shutdown::signal()?;
     let listener = TcpListener::bind("0.0.0.0:8081").await?;
     tracing::info!("Users service listening on 0.0.0.0:8081");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown)
     .await?;
 
-    Ok(())
+    guard.shutdown()
 }
