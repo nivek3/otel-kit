@@ -16,12 +16,12 @@ use tokio::{
     sync::mpsc,
     time::{sleep, timeout},
 };
-use tracing::info;
+use tracing::{error, info};
 
 #[derive(Clone)]
 struct AppState {
     redis: Option<Pool>,
-    visits: mpsc::Sender<()>,
+    event_tx: mpsc::Sender<()>,
 }
 
 async fn slow(State(state): State<AppState>) -> Result<&'static str, StatusCode> {
@@ -42,11 +42,11 @@ async fn slow(State(state): State<AppState>) -> Result<&'static str, StatusCode>
     }
 
     state
-        .visits
+        .event_tx
         .send(())
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok("visit queued\n")
+    Ok("request event queued\n")
 }
 
 #[tokio::main]
@@ -66,20 +66,20 @@ async fn main() -> Result<()> {
         .max_lifetime(None)
         .connect("sqlite::memory:")
         .await?;
-    sqlx::query("CREATE TABLE visits (id INTEGER PRIMARY KEY)")
+    sqlx::query("CREATE TABLE request_events (id INTEGER PRIMARY KEY)")
         .execute(&db)
         .await?;
 
-    // Only the router and its active handlers own senders. Once they finish,
-    // the worker drains the remaining visits and exits without a second signal.
-    let (visits, mut queue) = mpsc::channel(32);
+    // The shutdown future drops its sender when either branch completes.
+    // Once the router and handlers drop theirs, the worker can finish draining.
+    let (event_tx, mut event_rx) = mpsc::channel(32);
     let writer = db.clone();
     let worker = tokio::spawn(async move {
-        while queue.recv().await.is_some() {
-            sqlx::query("INSERT INTO visits DEFAULT VALUES")
+        while event_rx.recv().await.is_some() {
+            sqlx::query("INSERT INTO request_events DEFAULT VALUES")
                 .execute(&writer)
                 .await?;
-            info!("visit saved to SQLite");
+            info!("request event saved to SQLite");
         }
         Ok::<_, sqlx::Error>(())
     });
@@ -88,16 +88,23 @@ async fn main() -> Result<()> {
         .route("/slow", get(slow))
         .with_state(AppState {
             redis: redis.clone(),
-            visits,
+            event_tx: event_tx.clone(),
         });
     info!("try curl http://127.0.0.1:3000/slow");
     let server_result = axum::serve(listener, app)
         .with_graceful_shutdown(async move {
-            shutdown.await;
-            info!("shutdown requested, waiting for active requests");
+            tokio::select! {
+                () = shutdown => info!("shutdown requested, waiting for active requests"),
+                () = event_tx.closed() => info!("request event worker stopped, shutting down"),
+            }
         })
         .await;
     let worker_result = worker.await;
+    match &worker_result {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => error!(%error, "failed to save request event to SQLite"),
+        Err(error) => error!(%error, "request event worker failed"),
+    }
 
     // Attempt all cleanup before propagating server or worker errors.
     if let Some(pool) = redis {

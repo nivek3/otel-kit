@@ -20,10 +20,17 @@ curl -i http://127.0.0.1:3000/slow
 ```
 
 Press Ctrl+C in the server terminal during the three-second delay. The request
-can still ping Redis if configured, then queues a visit and returns HTTP 200.
-The worker saves the visit to SQLite before the pools and logger shut down.
-If the Redis check fails or exceeds two seconds, the request returns HTTP 503
-and skips the write.
+can still ping Redis if configured. If the ping fails or exceeds two seconds,
+the request returns HTTP 503 and skips the write.
+
+HTTP 200 means the worker's queue accepted the event. On normal shutdown,
+the worker drains the queue into the SQLite table `request_events` before
+the pools and logger shut down.
+
+If the worker exits early, `event_tx.closed()` triggers graceful shutdown
+without waiting for Ctrl+C. In-flight requests that can no longer enqueue an
+event return HTTP 500. Pending events may be lost. The example logs the worker
+error, closes the pools and logger, then returns the error.
 
 Keep a handle to each pool outside the router. In-flight handlers may still
 need a connection after the signal arrives. Close pools **after** the server
@@ -34,9 +41,9 @@ finishes and all tasks using the pools have exited.
 - With [deadpool-redis](https://docs.rs/deadpool/latest/deadpool/managed/struct.Pool.html#method.close),
   `redis_pool.close()` stops new checkouts. Return borrowed connections first.
 
-If you run workers, notify them to stop taking new jobs when the signal
-arrives. Let them finish outstanding work and await their task handles
-before closing either pool. Axum does not wait for detached tasks.
+Axum does not wait for detached tasks. Here the shutdown future releases
+its sender when it completes. Once the router and handlers release the
+remaining senders, the worker can finish without a second signal.
 For a Redis subscriber or blocking command, arrange cancellation or a finite
 timeout so that it can exit. Keep logging alive throughout cleanup.
 
