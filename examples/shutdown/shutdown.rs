@@ -2,7 +2,7 @@
 //! and press Ctrl+C while the request is in progress.
 //!
 //! Inspired by the axum Contributors' graceful shutdown example (MIT).
-//! See the demo README for the source and license.
+//! See the examples README for the source and license.
 
 use std::{env, time::Duration};
 
@@ -51,7 +51,7 @@ async fn slow(State(state): State<AppState>) -> Result<&'static str, StatusCode>
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let guard = Logger::new("shutdown-demo").init()?;
+    let guard = Logger::new("shutdown-example").init()?;
     let shutdown = axum_shutdown::signal()?;
     let listener = TcpListener::bind("127.0.0.1:3000").await?;
     let redis = match env::var("REDIS_URL") {

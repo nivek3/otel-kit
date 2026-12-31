@@ -39,7 +39,7 @@ Redis only when `REDIS_URL` is set.
 
 For HTTPS, use the same signal to call `control.graceful_shutdown(...)` on
 an `axum_server::Control` shared by the HTTP and HTTPS listeners. See the
-[TLS demo](https://github.com/nivek3/otel-kit/tree/main/examples/shutdown#tls-and-http-redirects)
+[TLS example](https://github.com/nivek3/otel-kit/tree/main/examples/shutdown#tls-and-http-redirects)
 for certificate setup and a redirect test.
 
 For independent background workers, pass a clone of a Tokio `watch::Receiver<bool>` to

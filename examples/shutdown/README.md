@@ -1,11 +1,11 @@
 # Graceful shutdown
 
-Run one demo at a time from the repository root. Both use port 3000 and
+Run one example at a time from the repository root. Both use port 3000 and
 register `axum_shutdown::signal()?` once. On Unix, SIGTERM also works.
 
 ## Databases, Redis and background work
 
-The [shutdown demo](shutdown.rs) uses in-memory SQLite.
+The [shutdown example](shutdown.rs) uses in-memory SQLite.
 To also check Redis, set `REDIS_URL` before starting the server.
 
 ```sh
@@ -42,9 +42,9 @@ timeout so that it can exit. Keep logging alive throughout cleanup.
 
 ## TLS and HTTP redirects
 
-The [TLS demo](tls.rs) uses `axum-server` with rustls. Generate a
+The [TLS example](tls.rs) uses `axum-server` with rustls. Generate a
 one-day local certificate in a temporary directory with OpenSSL and start
-the demo in the same terminal.
+the example in the same terminal.
 
 ```sh
 cert_dir=$(mktemp -d)
@@ -65,11 +65,11 @@ curl -iL --cacert /path/to/cert.pem http://127.0.0.1:7878/slow
 Press Ctrl+C when the server prints `HTTPS request started`. Both listeners
 share an `axum_server::Control`, so one signal stops new connections on both
 ports. The three-second request should return HTTP 200 and `done`. The
-demo allows up to ten seconds for active connections to finish.
+example allows up to ten seconds for active connections to finish.
 
 ## Acknowledgments
 
-The signal handling design and demos were inspired by the
+The signal handling design and shutdown examples draw on the
 [graceful shutdown](https://github.com/tokio-rs/axum/blob/133278535090f868058bdc2969e74d63a00fd161/examples/graceful-shutdown/src/main.rs)
 and [TLS graceful shutdown](https://github.com/tokio-rs/axum/blob/133278535090f868058bdc2969e74d63a00fd161/examples/tls-graceful-shutdown/src/main.rs)
 examples by the axum Contributors. The upstream [MIT license](https://github.com/tokio-rs/axum/blob/133278535090f868058bdc2969e74d63a00fd161/LICENSE)

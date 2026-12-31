@@ -1,6 +1,6 @@
-//! See the demo README for local certificate setup and a curl command.
+//! See the examples README for local certificate setup and a curl command.
 //! Inspired by the axum Contributors' TLS graceful shutdown example (MIT).
-//! See the demo README for the source and license.
+//! See the examples README for the source and license.
 
 use std::{env, net::SocketAddr, time::Duration};
 
