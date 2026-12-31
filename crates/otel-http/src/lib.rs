@@ -66,3 +66,10 @@ pub mod span;
 
 #[cfg(feature = "macros")]
 pub mod macros;
+
+/// Items used by exported macros in downstream crates.
+#[cfg(feature = "macros")]
+#[doc(hidden)]
+pub mod __trace {
+    pub use tracing::{Level, event, span};
+}

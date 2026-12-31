@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `dyn_event!` and `dyn_span!` now resolve `tracing` through `otel-http`, so callers can rename the dependency or use a re-exported `Level` without depending on `tracing` directly.
+
 ## [0.34.2]
 
 ### Breaking Changes

@@ -47,11 +47,21 @@
 macro_rules! dyn_event {
     ($lvl:expr, $($tt:tt)*) => {
         match $lvl {
-            tracing::Level::ERROR => tracing::event!(tracing::Level::ERROR, $($tt)*),
-            tracing::Level::WARN => tracing::event!(tracing::Level::WARN, $($tt)*),
-            tracing::Level::INFO => tracing::event!(tracing::Level::INFO, $($tt)*),
-            tracing::Level::DEBUG => tracing::event!(tracing::Level::DEBUG, $($tt)*),
-            tracing::Level::TRACE => tracing::event!(tracing::Level::TRACE, $($tt)*),
+            $crate::__trace::Level::ERROR => {
+                $crate::__trace::event!($crate::__trace::Level::ERROR, $($tt)*)
+            }
+            $crate::__trace::Level::WARN => {
+                $crate::__trace::event!($crate::__trace::Level::WARN, $($tt)*)
+            }
+            $crate::__trace::Level::INFO => {
+                $crate::__trace::event!($crate::__trace::Level::INFO, $($tt)*)
+            }
+            $crate::__trace::Level::DEBUG => {
+                $crate::__trace::event!($crate::__trace::Level::DEBUG, $($tt)*)
+            }
+            $crate::__trace::Level::TRACE => {
+                $crate::__trace::event!($crate::__trace::Level::TRACE, $($tt)*)
+            }
         }
     };
 }
@@ -87,11 +97,21 @@ macro_rules! dyn_event {
 macro_rules! dyn_span {
     ($lvl:expr, $($tt:tt)*) => {
         match $lvl {
-            tracing::Level::ERROR => tracing::span!(tracing::Level::ERROR, $($tt)*),
-            tracing::Level::WARN => tracing::span!(tracing::Level::WARN, $($tt)*),
-            tracing::Level::INFO => tracing::span!(tracing::Level::INFO, $($tt)*),
-            tracing::Level::DEBUG => tracing::span!(tracing::Level::DEBUG, $($tt)*),
-            tracing::Level::TRACE => tracing::span!(tracing::Level::TRACE, $($tt)*),
+            $crate::__trace::Level::ERROR => {
+                $crate::__trace::span!($crate::__trace::Level::ERROR, $($tt)*)
+            }
+            $crate::__trace::Level::WARN => {
+                $crate::__trace::span!($crate::__trace::Level::WARN, $($tt)*)
+            }
+            $crate::__trace::Level::INFO => {
+                $crate::__trace::span!($crate::__trace::Level::INFO, $($tt)*)
+            }
+            $crate::__trace::Level::DEBUG => {
+                $crate::__trace::span!($crate::__trace::Level::DEBUG, $($tt)*)
+            }
+            $crate::__trace::Level::TRACE => {
+                $crate::__trace::span!($crate::__trace::Level::TRACE, $($tt)*)
+            }
         }
     };
 }
