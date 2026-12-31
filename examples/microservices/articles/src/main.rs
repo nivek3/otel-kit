@@ -9,6 +9,7 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
+use axum_otel_metrics::HttpMetricsLayerBuilder;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpListener;
 use tower::ServiceBuilder;
@@ -108,13 +109,15 @@ async fn main() -> Result<()> {
             ServiceBuilder::new()
                 .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
                 .layer(axum_otel::trace_layer())
+                .layer(HttpMetricsLayerBuilder::new().build())
                 .layer(PropagateRequestIdLayer::x_request_id()),
         )
         .with_state(state);
 
     let shutdown = axum_shutdown::signal()?;
-    let listener = TcpListener::bind("0.0.0.0:8082").await?;
-    tracing::info!("Articles service listening on 0.0.0.0:8082");
+    let host = std::env::var("HTTP_HOST").unwrap_or_else(|_| "0.0.0.0".into());
+    let listener = TcpListener::bind((host.as_str(), 8082)).await?;
+    tracing::info!("Articles service listening on {host}:8082");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),

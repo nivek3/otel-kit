@@ -1,0 +1,32 @@
+name: otel-kit-demo
+
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.11.10
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4317:4317"
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/http.json
+    volumes:
+      - ./otelcol-config.yaml:/otel-lgtm/otelcol-config.yaml:ro
+      - ./provisioning.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/otel-kit.yaml:ro
+      - ./dashboards:/dashboards:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/ready && curl -fsS http://127.0.0.1:3000/api/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  k6:
+    image: grafana/k6:2.4.0
+    depends_on:
+      lgtm:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      TARGET_HOST: host.docker.internal
+    volumes:
+      - ../loadtest.js:/scripts/loadtest.js:ro
+    command: ["run", "--no-usage-report", "/scripts/loadtest.js"]

@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: otel-kit
+    type: file
+    updateIntervalSeconds: 15
+    options:
+      path: /dashboards
