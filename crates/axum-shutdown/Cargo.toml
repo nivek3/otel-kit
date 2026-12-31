@@ -17,3 +17,7 @@ tokio = { workspace = true, features = ["macros", "rt", "signal"] }
 [dev-dependencies]
 axum = { workspace = true }
 tokio = { workspace = true, features = ["net"] }
+
+[package.metadata.cargo-udeps.ignore]
+# cargo-udeps cannot detect axum usage in the README doctest.
+development = ["axum"]
