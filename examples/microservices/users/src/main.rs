@@ -94,8 +94,11 @@ async fn main() -> Result<()> {
 
     let shutdown = axum_shutdown::signal()?;
     let host = std::env::var("HTTP_HOST").unwrap_or_else(|_| "0.0.0.0".into());
-    let listener = TcpListener::bind((host.as_str(), 8081)).await?;
-    tracing::info!("Users service listening on {host}:8081");
+    let port = std::env::var("USERS_HTTP_PORT")
+        .unwrap_or_else(|_| "8081".into())
+        .parse::<u16>()?;
+    let listener = TcpListener::bind((host.as_str(), port)).await?;
+    tracing::info!("Users service listening on {host}:{port}");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),

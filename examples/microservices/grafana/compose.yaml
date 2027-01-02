@@ -29,4 +29,5 @@ services:
       TARGET_HOST: host.docker.internal
     volumes:
       - ../loadtest.js:/scripts/loadtest.js:ro
+      - ../grpc/loadtest.js:/scripts/grpc.js:ro
     command: ["run", "--no-usage-report", "/scripts/loadtest.js"]
