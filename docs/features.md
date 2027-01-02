@@ -20,6 +20,14 @@ helpers they use; Logger itself is available without any feature flags.
 `otel_http` themselves must also declare that direct dependency and the features
 they use. `otel-http` does not depend on `otel-init` or `otel-logger`.
 
+## `tonic-otel`
+
+Both [gRPC tracing layers](grpc.md) use `otel-http/context` and are available
+with or without default features. The default `peer` feature enables
+`tonic/server` to read Tonic connection information for `network.peer.*` on
+server spans. Client-only applications can set `default-features = false`
+to omit that dependency. Applications choose their channel, router and TLS features.
+
 ## `otel-logger`
 
 | Feature | Adds | Enables |
@@ -64,6 +72,8 @@ Check packages independently so workspace feature unification cannot hide a
 missing feature:
 
 ```sh
+cargo check -p tonic-otel
+cargo check -p tonic-otel --no-default-features
 cargo check -p otel-http --no-default-features
 cargo check -p otel-http --no-default-features --features fields
 cargo check -p otel-http --no-default-features --features macros

@@ -5,6 +5,8 @@ A request to `GET /articles/author/{author_id}` makes Articles call
 requests. The [Articles client](articles/src/users/mod.rs) uses `reqwest-tracing`
 to inject `traceparent` and `tracestate` into the outgoing request.
 
+For a separate HTTP → gRPC → HTTP path, run the [Gateway and Directory demo](grpc/README.md) with the gRPC dashboard.
+
 ## Grafana demo
 
 Start [Grafana LGTM](https://github.com/grafana/docker-otel-lgtm) from the

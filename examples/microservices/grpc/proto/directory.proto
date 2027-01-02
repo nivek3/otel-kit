@@ -1,0 +1,8 @@
+syntax = "proto3";
+package demo.v1;
+
+import "google/protobuf/wrappers.proto";
+
+service Directory {
+  rpc Lookup(google.protobuf.UInt64Value) returns (google.protobuf.StringValue);
+}

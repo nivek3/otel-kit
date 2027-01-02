@@ -1,0 +1,35 @@
+[package]
+name = "grpc-demo"
+publish = false
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { workspace = true }
+axum-otel = { workspace = true }
+axum-otel-metrics = { workspace = true }
+axum-shutdown = { workspace = true }
+dotenv = { workspace = true }
+http = { workspace = true }
+otel-logger = { workspace = true, features = ["env"] }
+prost = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+reqwest-middleware = { workspace = true }
+reqwest-tracing = { workspace = true, features = ["opentelemetry_0_33"] }
+serde = { workspace = true, features = ["derive"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "time"] }
+tonic = { workspace = true, features = ["codegen", "router", "transport"] }
+tonic-otel = { workspace = true }
+tonic-prost = { workspace = true }
+tower = { workspace = true, features = ["filter", "timeout", "util"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio-stream = { workspace = true, features = ["net"] }
+
+[build-dependencies]
+protoc-bin-vendored = { workspace = true }
+tonic-prost-build = { workspace = true, features = ["transport"] }

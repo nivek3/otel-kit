@@ -1,0 +1,47 @@
+[package]
+name = "tonic-otel"
+version = "0.34.2-alpha.1"
+rust-version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+categories.workspace = true
+description = "OpenTelemetry tracing and metrics for Tonic gRPC servers and clients."
+documentation = "https://docs.rs/tonic-otel"
+repository.workspace = true
+readme = "README.md"
+keywords = ["tonic", "grpc", "tracing", "opentelemetry"]
+
+[features]
+default = ["peer"]
+peer = ["tonic/server"]
+
+[dependencies]
+http = { workspace = true }
+http-body = { workspace = true }
+pin-project-lite = { workspace = true }
+opentelemetry = { workspace = true, features = ["trace", "metrics"] }
+otel-http = { workspace = true, features = ["context"] }
+tokio = { workspace = true, features = ["time"] }
+tonic = { workspace = true }
+tower = { workspace = true, features = ["timeout"] }
+tower-http = { workspace = true, features = ["timeout"] }
+tracing = { workspace = true }
+tracing-opentelemetry = { workspace = true }
+
+[dev-dependencies]
+http-body-util = { workspace = true }
+opentelemetry_sdk = { workspace = true, features = ["testing", "trace", "metrics"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "test-util"] }
+tokio-stream = { workspace = true, features = ["net"] }
+tonic = { workspace = true, features = ["router", "transport"] }
+tonic-prost = { workspace = true }
+tower = { workspace = true, features = ["buffer", "util"] }
+tracing-subscriber = { workspace = true, features = ["registry"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+tempfile = { workspace = true }
+
+[[bench]]
+name = "trace_layer"
+harness = false

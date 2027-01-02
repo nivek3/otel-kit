@@ -8,6 +8,7 @@ For a new service, [set up logging](getting-started.md) first.
 | Crate | Responsibility |
 | --- | --- |
 | [`axum-otel`](https://docs.rs/axum-otel) | Axum middleware built on `tower-http` |
+| [`tonic-otel`](grpc.md) | Tonic gRPC client and server tracing |
 | [`axum-shutdown`](axum.md#graceful-shutdown) | Shutdown signals for Axum servers on Tokio |
 | [`otel-http`](https://docs.rs/otel-http) | Framework-independent HTTP spans and propagation |
 | [`otel-logger`](https://docs.rs/otel-logger) | Application logging and OpenTelemetry initialization |

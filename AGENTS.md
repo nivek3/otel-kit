@@ -11,7 +11,7 @@ This document provides context and guidelines for AI agents working with the `ot
 - Simplify OpenTelemetry setup for Rust applications
 - Provide opinionated, production-oriented defaults
 - Integrate tracing, metrics, and logging cohesively
-- Support the Axum web framework with first-class middleware
+- Support Axum HTTP and Tonic gRPC applications with Tower middleware
 
 ## Repository Structure
 
@@ -19,6 +19,7 @@ This document provides context and guidelines for AI agents working with the `ot
 otel-kit/
 ├── crates/
 │   ├── axum-otel/           # Axum middleware for HTTP tracing
+│   ├── tonic-otel/          # Tonic client and server gRPC tracing and metrics
 │   ├── otel-http/           # Shared inbound HTTP server spans and propagation
 │   ├── otel-logger/         # Application logging/bootstrap for one process
 │   └── otel-init/           # OpenTelemetry initialization layer
@@ -33,6 +34,7 @@ otel-kit/
 
 ```
 axum-otel -> otel-http
+tonic-otel -> otel-http
 applications -> otel-logger -> otel-init
 ```
 
@@ -44,6 +46,7 @@ applications -> otel-logger -> otel-init
 | `otel-http` | Shared inbound HTTP server spans, fields, context propagation, and dynamic macros |
 | `otel-logger` | Application logging/bootstrap facade for one process |
 | `axum-otel` | Axum/Tower HTTP middleware (`AxumOtelSpanCreator`, `AxumOtelOnResponse`, `AxumOtelOnFailure`) |
+| `tonic-otel` | Tonic gRPC tracing and opt-in call duration metrics. `ClientLayer` and `ServerLayer` configure a shared `TraceService`. |
 
 - Applications that only need Axum middleware should depend on `axum-otel`.
 - Applications that only need provider-level OpenTelemetry setup can use `otel-init`.
